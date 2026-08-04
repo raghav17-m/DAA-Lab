@@ -1,77 +1,82 @@
-# Interpolation Search — Visualizer
+# Design and Analysis of Algorithms (DAA) Lab Experiments
 
-A college lab experiment on the **interpolation search** algorithm: a Python
-implementation with a benchmark, plus a single-file interactive web app that
-visualizes each probe step by step.
+## Overview
 
-**Live demo:** open `index.html` directly, or enable GitHub Pages for this
-repo (Settings → Pages → deploy from `main` branch, root folder) and share
-the generated link.
+This repository contains Python implementations of various algorithms
+covered in the **Design and Analysis of Algorithms (DAA)** laboratory
+course.
 
-## What's inside
+## Experiments Included
 
-| File | Purpose |
-|---|---|
-| `interpolation_search.py` | The algorithm (`interpolation_search`), a verbose/traced version for teaching, and a small benchmark comparing it to binary and linear search. |
-| `index.html` | Interactive visualizer — enter an array and a target, then run or step through the search on a grid, with a live step log. |
+### Experiment 1 -- Interpolation Search
 
-## How the algorithm works
+-   Implementation of Interpolation Search
+-   Best: O(1), Average: O(log log n), Worst: O(n)
 
-Instead of always probing the midpoint like binary search, interpolation
-search estimates *where* the target likely sits, assuming roughly uniform
-value distribution:
+### Experiment 2 -- String Matching Algorithms
 
-```
-pos = low + ((target - arr[low]) * (high - low)) / (arr[high] - arr[low])
-```
+-   Naive String Matching
+-   Knuth-Morris-Pratt (KMP)
+-   Rabin-Karp Algorithm
 
-If `arr[pos] == target`, done. Otherwise the window shrinks to `[pos+1, high]`
-or `[low, pos-1]`, same as binary search — only the probe point differs.
+### Experiment 3 -- Minimum Spanning Tree
 
-**Complexity**
+-   Kruskal's Algorithm
+-   Prim's Algorithm
 
-| Case | Time |
-|---|---|
-| Average (uniformly distributed data) | O(log log n) |
-| Worst case (skewed data) | O(n) |
-| Space | O(1) |
+### Experiment 4 -- Dijkstra's Algorithm
 
-## Running the Python version
+-   Single Source Shortest Path using Min Heap
 
-```bash
-python3 interpolation_search.py
-```
+### Experiment 5 -- Min-Max using Divide and Conquer
 
-This prints a few sample searches and a timing comparison against binary
-search and linear search on 100,000 elements.
+-   Finds minimum and maximum efficiently
 
-## Using the visualizer
+### Experiment 6 -- Matrix Chain Multiplication
 
-1. Open `index.html` in a browser (no build step, no dependencies to install).
-2. Enter a sorted, comma-separated array and a target value.
-3. Click **Run search** to see the full trace at once, or **Step** to advance
-   probe by probe. **Random array** generates a new sorted array and target.
-4. The grid shows the current `low` / `high` window (dimmed cells are
-   eliminated) and the current probe (`pos`), with a step log below.
+-   Dynamic Programming
+-   Optimal Parenthesization
 
-## Uploading to GitHub
+## Technologies Used
 
-```bash
-git init
-git add .
-git commit -m "Interpolation search lab experiment"
-git branch -M main
-git remote add origin https://github.com/<your-username>/<repo-name>.git
-git push -u origin main
+-   Python 3.x
+-   Standard Libraries: `heapq`, `random`, `sys`
+
+## Project Structure
+
+``` text
+DAA-Lab/
+├── Experiment1_Interpolation_Search.py
+├── Experiment2_String_Matching.py
+├── Experiment3_MST.py
+├── Experiment4_Dijkstra.py
+├── Experiment5_MinMax.py
+├── Experiment6_MatrixChainMultiplication.py
+└── README.md
 ```
 
-Then, optionally, turn on GitHub Pages (Settings → Pages → Source: `main`
-branch, `/ (root)`) to get a shareable link to the visualizer.
+## How to Run
 
-## Notes for the lab report
+``` bash
+python Experiment2_String_Matching.py
+```
 
-- Interpolation search only works correctly on **sorted** data, and its
-  average-case speedup over binary search depends on the data being
-  roughly **uniformly distributed** — on skewed data it degrades toward
-  O(n), which the `benchmark()` function in `interpolation_search.py` can
-  be used to demonstrate empirically.
+## Learning Outcomes
+
+-   Searching Algorithms
+-   String Matching
+-   Graph Algorithms
+-   Greedy Algorithms
+-   Divide and Conquer
+-   Dynamic Programming
+-   Time & Space Complexity Analysis
+
+## Requirements
+
+-   Python 3.8 or above
+-   No external libraries required.
+
+## Author
+
+Developed as part of the **Design and Analysis of Algorithms
+Laboratory** coursework.
