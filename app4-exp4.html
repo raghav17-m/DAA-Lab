@@ -1,0 +1,900 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Dijkstra's Algorithm — Shortest Path Relay</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0B1618;
+    --bg-panel:#11201F;
+    --bg-elevated:#17302E;
+    --line:rgba(232,241,240,0.09);
+    --line-strong:rgba(232,241,240,0.16);
+    --text:#E8F1EE;
+    --text-muted:#7FA098;
+    --text-faint:#4C6864;
+    --teal:#54E6C9;
+    --teal-dim:rgba(84,230,201,0.16);
+    --amber:#F6B93B;
+    --amber-dim:rgba(246,185,59,0.16);
+    --coral:#F0806B;
+    --coral-dim:rgba(240,128,107,0.16);
+    --radius-sm:6px;
+    --radius-md:12px;
+    --radius-lg:20px;
+    --font-display:'Space Grotesk', sans-serif;
+    --font-body:'Inter', sans-serif;
+    --font-mono:'JetBrains Mono', monospace;
+  }
+
+  *{box-sizing:border-box;}
+  html{scroll-behavior:smooth;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse 900px 500px at 15% -10%, rgba(84,230,201,0.07), transparent 60%),
+      radial-gradient(ellipse 700px 500px at 100% 10%, rgba(246,185,59,0.05), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+
+  button{font-family:var(--font-body);}
+  :focus-visible{outline:2px solid var(--teal); outline-offset:2px;}
+
+  .wrap{max-width:1180px; margin:0 auto; padding:0 28px;}
+
+  /* ---------- Header / Hero ---------- */
+  header.hero{
+    padding:64px 0 40px;
+    border-bottom:1px solid var(--line);
+  }
+  .brandmark{
+    display:flex; align-items:center; gap:10px;
+    font-family:var(--font-mono); font-size:12px; letter-spacing:0.16em;
+    color:var(--text-muted); text-transform:uppercase; margin-bottom:28px;
+  }
+  .brandmark .dot{width:7px; height:7px; border-radius:50%; background:var(--teal); box-shadow:0 0 8px var(--teal);}
+
+  .hero-grid{display:grid; grid-template-columns:1.3fr 1fr; gap:40px; align-items:end;}
+  h1{
+    font-family:var(--font-display);
+    font-weight:700;
+    font-size:clamp(34px, 5vw, 54px);
+    line-height:1.04;
+    margin:0 0 16px;
+    letter-spacing:-0.01em;
+  }
+  h1 .accent{color:var(--teal);}
+  .hero-sub{
+    color:var(--text-muted);
+    font-size:16px;
+    max-width:46ch;
+    margin:0;
+  }
+  .hero-meta{
+    font-family:var(--font-mono);
+    font-size:13px;
+    color:var(--text-faint);
+    display:flex; flex-direction:column; gap:6px;
+    border-left:1px solid var(--line-strong);
+    padding-left:20px;
+  }
+  .hero-meta strong{color:var(--text-muted); font-weight:500;}
+
+  /* ---------- Stage ---------- */
+  .stage{
+    padding:44px 0;
+    display:grid;
+    grid-template-columns:1.55fr 1fr;
+    gap:22px;
+  }
+
+  .panel{
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius-lg);
+    overflow:hidden;
+  }
+
+  .panel-head{
+    display:flex; align-items:center; justify-content:space-between;
+    padding:16px 20px;
+    border-bottom:1px solid var(--line);
+  }
+  .panel-title{
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:0.14em;
+    text-transform:uppercase;
+    color:var(--text-muted);
+  }
+  .panel-badge{
+    font-family:var(--font-mono);
+    font-size:11px;
+    color:var(--text-faint);
+  }
+
+  /* Graph panel */
+  .graph-panel{position:relative;}
+  .radar{
+    position:absolute; inset:0;
+    background:conic-gradient(from 0deg, rgba(84,230,201,0.10), transparent 25%, transparent 100%);
+    animation:spin 34s linear infinite;
+    pointer-events:none;
+    opacity:0.7;
+  }
+  @keyframes spin{ to{ transform:rotate(360deg); } }
+
+  .graph-canvas{position:relative; padding:8px 4px 0;}
+  svg#graph{width:100%; height:auto; display:block;}
+
+  .node-circle{
+    fill:var(--bg-elevated);
+    stroke:var(--line-strong);
+    stroke-width:2;
+    transition:fill .35s ease, stroke .35s ease, filter .35s ease;
+  }
+  .node.frontier .node-circle{stroke:var(--amber); stroke-width:2.5;}
+  .node.active .node-circle{stroke:var(--amber); stroke-width:3; filter:drop-shadow(0 0 10px rgba(246,185,59,0.65));}
+  .node.visited .node-circle{fill:var(--teal-dim); stroke:var(--teal); filter:drop-shadow(0 0 8px rgba(84,230,201,0.45));}
+  .node.source .node-circle{stroke:var(--teal); stroke-width:2.5;}
+
+  .node-label{
+    font-family:var(--font-display);
+    font-weight:600;
+    font-size:19px;
+    fill:var(--text);
+    text-anchor:middle;
+    dominant-baseline:central;
+    pointer-events:none;
+  }
+  .node-dist{
+    font-family:var(--font-mono);
+    font-size:13px;
+    fill:var(--text-muted);
+    text-anchor:middle;
+    pointer-events:none;
+    transition:fill .3s ease;
+  }
+  .node.visited .node-dist{fill:var(--teal);}
+  .node-source-tag{
+    font-family:var(--font-mono);
+    font-size:10px;
+    letter-spacing:0.1em;
+    fill:var(--teal);
+    text-anchor:middle;
+  }
+
+  .edge line{
+    stroke:var(--line-strong);
+    stroke-width:2;
+    transition:stroke .3s ease, stroke-width .3s ease;
+    marker-end:url(#arrow);
+  }
+  .edge.relaxing line{
+    stroke:var(--amber);
+    stroke-width:3;
+    marker-end:url(#arrow-amber);
+  }
+  .edge-weight-bg{
+    fill:var(--bg-panel);
+    stroke:var(--line);
+  }
+  .edge-weight{
+    font-family:var(--font-mono);
+    font-size:12px;
+    fill:var(--text-muted);
+    text-anchor:middle;
+    dominant-baseline:central;
+  }
+  .edge.relaxing .edge-weight{fill:var(--amber);}
+  .edge.relaxing .edge-weight-bg{stroke:var(--amber);}
+
+  .controls{
+    display:flex; align-items:center; gap:10px;
+    padding:16px 20px 20px;
+    flex-wrap:wrap;
+    border-top:1px solid var(--line);
+    margin-top:6px;
+  }
+  .btn{
+    font-family:var(--font-mono);
+    font-size:12.5px;
+    letter-spacing:0.04em;
+    padding:9px 16px;
+    border-radius:999px;
+    border:1px solid var(--line-strong);
+    background:transparent;
+    color:var(--text);
+    cursor:pointer;
+    transition:border-color .2s ease, background .2s ease, color .2s ease;
+  }
+  .btn:hover:not(:disabled){border-color:var(--teal); color:var(--teal);}
+  .btn:disabled{opacity:0.35; cursor:not-allowed;}
+  .btn.primary{
+    background:var(--teal);
+    color:#04211C;
+    border-color:var(--teal);
+    font-weight:600;
+  }
+  .btn.primary:hover:not(:disabled){background:var(--teal); opacity:0.88; color:#04211C;}
+
+  .speed-control{
+    display:flex; align-items:center; gap:8px;
+    margin-left:auto;
+    font-family:var(--font-mono);
+    font-size:11px;
+    color:var(--text-faint);
+  }
+  input[type=range]{
+    accent-color:var(--teal);
+    width:100px;
+  }
+
+  .legend{
+    display:flex; gap:16px; flex-wrap:wrap;
+    padding:0 20px 18px;
+    font-family:var(--font-mono);
+    font-size:11px;
+    color:var(--text-faint);
+  }
+  .legend span{display:inline-flex; align-items:center; gap:6px;}
+  .legend i{width:9px; height:9px; border-radius:50%; display:inline-block; border:2px solid var(--line-strong);}
+  .legend i.lv{background:var(--teal-dim); border-color:var(--teal);}
+  .legend i.lf{border-color:var(--amber); background:transparent;}
+  .legend i.ls{border-color:var(--teal); background:transparent;}
+  .legend i.lu{border-color:var(--line-strong); background:transparent;}
+
+  /* Queue + log panel */
+  .side-col{display:flex; flex-direction:column; gap:22px;}
+  .ticker{
+    padding:18px 20px;
+    min-height:70px;
+    display:flex; flex-wrap:wrap; gap:8px; align-content:flex-start;
+  }
+  .ticker-empty{
+    font-family:var(--font-mono);
+    font-size:12.5px;
+    color:var(--text-faint);
+  }
+  .chip{
+    font-family:var(--font-mono);
+    font-size:12.5px;
+    padding:6px 11px;
+    border-radius:999px;
+    background:var(--amber-dim);
+    border:1px solid rgba(246,185,59,0.4);
+    color:var(--amber);
+    white-space:nowrap;
+  }
+  .chip.min{
+    background:var(--amber);
+    color:#2B1B02;
+    font-weight:600;
+    box-shadow:0 0 10px rgba(246,185,59,0.5);
+  }
+
+  .log{
+    height:238px;
+    overflow-y:auto;
+    padding:6px 20px 16px;
+    display:flex; flex-direction:column; gap:10px;
+  }
+  .log-entry{
+    font-family:var(--font-mono);
+    font-size:12px;
+    line-height:1.55;
+    color:var(--text-muted);
+    display:flex; gap:9px;
+    animation:fadein .3s ease;
+  }
+  @keyframes fadein{ from{opacity:0; transform:translateY(3px);} to{opacity:1; transform:translateY(0);} }
+  .log-entry .tag{
+    flex:0 0 auto;
+    width:8px; height:8px; border-radius:50%; margin-top:5px;
+  }
+  .log-entry.pop .tag{background:var(--amber);}
+  .log-entry.settle .tag{background:var(--teal);}
+  .log-entry.relax .tag{background:#8DB9E8;}
+  .log-entry.skip .tag{background:var(--coral);}
+  .log-entry.init .tag,.log-entry.done .tag{background:var(--text-faint);}
+  .log-entry.latest{color:var(--text);}
+
+  /* ---------- Results ---------- */
+  .results{padding:10px 0 50px;}
+  .results-head{
+    display:flex; align-items:baseline; justify-content:space-between;
+    margin-bottom:16px; gap:16px; flex-wrap:wrap;
+  }
+  .results-head h2{
+    font-family:var(--font-display);
+    font-size:22px;
+    margin:0;
+  }
+  .results-note{
+    font-family:var(--font-mono);
+    font-size:12px;
+    color:var(--text-faint);
+  }
+  table{
+    width:100%;
+    border-collapse:collapse;
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius-lg);
+    overflow:hidden;
+  }
+  thead th{
+    text-align:left;
+    font-family:var(--font-mono);
+    font-size:11px;
+    letter-spacing:0.1em;
+    text-transform:uppercase;
+    color:var(--text-faint);
+    padding:14px 20px;
+    border-bottom:1px solid var(--line);
+  }
+  tbody td{
+    padding:13px 20px;
+    font-family:var(--font-mono);
+    font-size:13.5px;
+    border-bottom:1px solid var(--line);
+    color:var(--text-muted);
+  }
+  tbody tr:last-child td{border-bottom:none;}
+  tbody tr td:first-child{color:var(--text); font-weight:600;}
+  tbody td.dist-val{color:var(--teal); font-weight:600;}
+  tbody tr.source-row td.dist-val{color:var(--amber);}
+
+  #resultsWrap{opacity:0; transform:translateY(6px); transition:opacity .4s ease, transform .4s ease; pointer-events:none;}
+  #resultsWrap.show{opacity:1; transform:translateY(0); pointer-events:auto;}
+  #resultsPlaceholder{
+    font-family:var(--font-mono);
+    font-size:12.5px;
+    color:var(--text-faint);
+    padding:34px 20px;
+    text-align:center;
+    background:var(--bg-panel);
+    border:1px dashed var(--line-strong);
+    border-radius:var(--radius-lg);
+  }
+
+  /* ---------- Footer strip / about ---------- */
+  .about{padding:6px 0 70px; display:grid; grid-template-columns:repeat(3,1fr); gap:16px;}
+  .plate{
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius-md);
+    padding:18px 20px;
+  }
+  .plate .k{
+    font-family:var(--font-mono);
+    font-size:10.5px;
+    letter-spacing:0.12em;
+    text-transform:uppercase;
+    color:var(--text-faint);
+    margin-bottom:8px;
+  }
+  .plate .v{
+    font-family:var(--font-display);
+    font-size:20px;
+    color:var(--text);
+  }
+  .plate .v small{
+    display:block;
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    color:var(--text-muted);
+    font-weight:400;
+    margin-top:4px;
+  }
+
+  details.code-box{
+    grid-column:1 / -1;
+    background:var(--bg-panel);
+    border:1px solid var(--line);
+    border-radius:var(--radius-md);
+    padding:2px 0;
+  }
+  details.code-box summary{
+    cursor:pointer;
+    padding:16px 20px;
+    font-family:var(--font-mono);
+    font-size:12px;
+    letter-spacing:0.08em;
+    text-transform:uppercase;
+    color:var(--text-muted);
+    list-style:none;
+  }
+  details.code-box summary::-webkit-details-marker{display:none;}
+  details.code-box summary::before{content:'▸ '; color:var(--teal);}
+  details.code-box[open] summary::before{content:'▾ ';}
+  details.code-box pre{
+    margin:0; padding:0 20px 20px;
+    font-family:var(--font-mono);
+    font-size:12px;
+    line-height:1.6;
+    color:var(--text-muted);
+    overflow-x:auto;
+    white-space:pre;
+  }
+
+  footer{
+    border-top:1px solid var(--line);
+    padding:26px 0 50px;
+    font-family:var(--font-mono);
+    font-size:11.5px;
+    color:var(--text-faint);
+    text-align:center;
+  }
+
+  @media (max-width:880px){
+    .hero-grid{grid-template-columns:1fr;}
+    .hero-meta{border-left:none; padding-left:0; border-top:1px solid var(--line-strong); padding-top:14px; flex-direction:row; flex-wrap:wrap; gap:16px;}
+    .stage{grid-template-columns:1fr;}
+    .about{grid-template-columns:1fr;}
+  }
+
+  @media (prefers-reduced-motion: reduce){
+    html{scroll-behavior:auto;}
+    .radar{animation:none;}
+    .log-entry{animation:none;}
+    #resultsWrap{transition:none;}
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="brandmark"><span class="dot"></span> Signal Routing · Graph Theory</div>
+    <div class="hero-grid">
+      <div>
+        <h1>Dijkstra's<br><span class="accent">Shortest Path</span> Relay</h1>
+        <p class="hero-sub">Watch a min-heap settle every vertex in a directed graph, one relay at a time. Each step pops the closest unvisited node from the queue, locks in its distance, and relaxes its outgoing edges — exactly as the algorithm runs in code.</p>
+      </div>
+      <div class="hero-meta">
+        <div><strong>Source vertex</strong> — node 0</div>
+        <div><strong>Vertices</strong> — 6</div>
+        <div><strong>Directed edges</strong> — 7</div>
+        <div><strong>Structure</strong> — binary min-heap</div>
+      </div>
+    </div>
+  </header>
+
+  <section class="stage">
+    <div class="panel graph-panel">
+      <div class="radar"></div>
+      <div class="panel-head">
+        <span class="panel-title">Graph &amp; Traversal</span>
+        <span class="panel-badge" id="stepCounter">Step 0 / 0</span>
+      </div>
+      <div class="graph-canvas">
+        <svg id="graph" viewBox="0 0 900 460" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="rgba(232,241,240,0.35)"></path>
+            </marker>
+            <marker id="arrow-amber" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#F6B93B"></path>
+            </marker>
+          </defs>
+          <g id="edgeLayer"></g>
+          <g id="nodeLayer"></g>
+        </svg>
+      </div>
+      <div class="legend">
+        <span><i class="lu"></i> Unvisited</span>
+        <span><i class="lf"></i> In queue</span>
+        <span><i class="ls"></i> Source</span>
+        <span><i class="lv"></i> Settled</span>
+      </div>
+      <div class="controls">
+        <button class="btn" id="resetBtn">Reset</button>
+        <button class="btn" id="prevBtn">◂ Prev</button>
+        <button class="btn primary" id="playBtn">Run</button>
+        <button class="btn" id="nextBtn">Next ▸</button>
+        <div class="speed-control">
+          <span>Slow</span>
+          <input type="range" id="speed" min="1" max="5" value="3" step="1">
+          <span>Fast</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col">
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Priority Queue</span>
+          <span class="panel-badge">dist → vertex</span>
+        </div>
+        <div class="ticker" id="queueTicker"></div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Event Log</span>
+          <span class="panel-badge" id="logCount">0 events</span>
+        </div>
+        <div class="log" id="log"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="results">
+    <div class="results-head">
+      <h2>Shortest paths from vertex 0</h2>
+      <span class="results-note">Populates once every reachable vertex is settled</span>
+    </div>
+    <div id="resultsPlaceholder">Press Run to trace the algorithm — the distance table appears here when the queue empties.</div>
+    <div id="resultsWrap">
+      <table>
+        <thead><tr><th>Vertex</th><th>Distance</th><th>Path</th></tr></thead>
+        <tbody id="resultsBody"></tbody>
+      </table>
+    </div>
+  </section>
+
+  <section class="about">
+    <div class="plate">
+      <div class="k">Time complexity</div>
+      <div class="v">O((V+E) log V)<small>Each vertex is popped once; each edge triggers at most one heap push.</small></div>
+    </div>
+    <div class="plate">
+      <div class="k">Space complexity</div>
+      <div class="v">O(V)<small>Distance array, predecessor array, and the heap itself.</small></div>
+    </div>
+    <div class="plate">
+      <div class="k">Guarantee</div>
+      <div class="v">Non-negative weights<small>Correctness relies on every edge weight being ≥ 0.</small></div>
+    </div>
+    <details class="code-box">
+      <summary>View the Python source this relay is running</summary>
+      <pre id="codeBlock"></pre>
+    </details>
+  </section>
+
+  <footer>Built from a single-source shortest-path experiment · rendered as a live relay, not a static diagram</footer>
+</div>
+
+<script>
+(function(){
+  // ---------------- Graph definition (mirrors the Python source) ----------------
+  const graph = {
+    0: [[1,4],[2,1]],
+    1: [[3,1]],
+    2: [[1,2],[3,5]],
+    3: [[4,3]],
+    4: [[5,2]],
+    5: []
+  };
+  const source = 0;
+  const n = Object.keys(graph).length;
+
+  const positions = {
+    0:[90,230], 1:[300,90], 2:[300,370], 3:[500,230], 4:[700,230], 5:[860,230]
+  };
+
+  const edgesList = [];
+  for(const u in graph){
+    graph[u].forEach(([v,w]) => edgesList.push({from:+u, to:v, w}));
+  }
+
+  // ---------------- SVG build ----------------
+  const NS = "http://www.w3.org/2000/svg";
+  const edgeLayer = document.getElementById('edgeLayer');
+  const nodeLayer = document.getElementById('nodeLayer');
+  const R = 27;
+
+  function makeEl(tag, attrs){
+    const el = document.createElementNS(NS, tag);
+    for(const k in attrs) el.setAttribute(k, attrs[k]);
+    return el;
+  }
+
+  function trimmed(x1,y1,x2,y2,r1,r2){
+    const dx = x2-x1, dy = y2-y1;
+    const len = Math.sqrt(dx*dx+dy*dy);
+    const ux = dx/len, uy = dy/len;
+    return {
+      x1: x1+ux*r1, y1: y1+uy*r1,
+      x2: x2-ux*(r2+8), y2: y2-uy*(r2+8)
+    };
+  }
+
+  edgesList.forEach(e => {
+    const [x1,y1] = positions[e.from];
+    const [x2,y2] = positions[e.to];
+    const pts = trimmed(x1,y1,x2,y2,R,R);
+    const g = makeEl('g', {class:'edge', id:`edge-${e.from}-${e.to}`});
+    const line = makeEl('line', {x1:pts.x1, y1:pts.y1, x2:pts.x2, y2:pts.y2});
+    g.appendChild(line);
+
+    const mx = (pts.x1+pts.x2)/2, my = (pts.y1+pts.y2)/2;
+    const bg = makeEl('rect', {class:'edge-weight-bg', x:mx-13, y:my-11, width:26, height:22, rx:6});
+    const label = makeEl('text', {class:'edge-weight', x:mx, y:my+1});
+    label.textContent = e.w;
+    g.appendChild(bg);
+    g.appendChild(label);
+    edgeLayer.appendChild(g);
+  });
+
+  for(let v=0; v<n; v++){
+    const [x,y] = positions[v];
+    const g = makeEl('g', {class:'node' + (v===source?' source':''), id:`node-${v}`});
+    const circle = makeEl('circle', {class:'node-circle', cx:x, cy:y, r:R});
+    const label = makeEl('text', {class:'node-label', x:x, y:y-2});
+    label.textContent = v;
+    const dist = makeEl('text', {class:'node-dist', id:`dist-${v}`, x:x, y:y+R+18});
+    dist.textContent = v===source ? '0' : '∞';
+    g.appendChild(circle);
+    g.appendChild(label);
+    g.appendChild(dist);
+    if(v===source){
+      const tag = makeEl('text', {class:'node-source-tag', x:x, y:y-R-12});
+      tag.textContent = 'SOURCE';
+      g.appendChild(tag);
+    }
+    nodeLayer.appendChild(g);
+  }
+
+  // ---------------- Algorithm: generate replayable frames ----------------
+  function generateFrames(){
+    let dist = Array(n).fill(Infinity);
+    let prev = Array(n).fill(null);
+    dist[source] = 0;
+    let heap = [[0, source]];
+    let visited = new Set();
+    const frames = [];
+
+    const snap = (extra) => Object.assign({
+      dist: dist.slice(),
+      heap: heap.map(x => x.slice()),
+      visited: new Set(visited)
+    }, extra);
+
+    frames.push(snap({type:'init', active:null, edge:null,
+      log:`Initialize distances to ∞, dist[${source}] = 0. Push (0, ${source}) onto the queue.`}));
+
+    while(heap.length){
+      heap.sort((a,b) => a[0]-b[0] || a[1]-b[1]);
+      const [d,u] = heap.shift();
+
+      frames.push(snap({type:'pop', active:u, edge:null,
+        log:`Pop (${d}, ${u}) — lowest tentative distance in the queue.`}));
+
+      if(visited.has(u)){
+        frames.push(snap({type:'skip', active:u, edge:null,
+          log:`Vertex ${u} already settled. Discard this stale entry.`}));
+        continue;
+      }
+      visited.add(u);
+      frames.push(snap({type:'settle', active:u, edge:null,
+        log:`Settle vertex ${u} — final distance locked at ${dist[u]}.`}));
+
+      for(const [v,w] of graph[u]){
+        if(dist[u] + w < dist[v]){
+          const old = dist[v] === Infinity ? '∞' : dist[v];
+          dist[v] = dist[u] + w;
+          prev[v] = u;
+          heap.push([dist[v], v]);
+          frames.push(snap({type:'relax', active:u, edge:[u,v],
+            log:`Relax ${u}→${v} (w=${w}): dist[${v}] ${old} → ${dist[v]}. Push (${dist[v]}, ${v}).`}));
+        }
+      }
+    }
+
+    frames.push(snap({type:'done', active:null, edge:null,
+      log:'Queue empty. Every reachable vertex has been settled.'}));
+
+    return {frames, finalDist: dist, finalPrev: prev};
+  }
+
+  function reconstructPath(prev, source, target){
+    const path = [];
+    let node = target;
+    while(node !== null && node !== undefined){
+      path.push(node);
+      node = prev[node];
+    }
+    path.reverse();
+    if(path.length && path[0] === source) return path;
+    return [];
+  }
+
+  const {frames, finalDist, finalPrev} = generateFrames();
+  let idx = 0;
+  let playing = false;
+  let timer = null;
+
+  // ---------------- Rendering ----------------
+  const logEl = document.getElementById('log');
+  const queueEl = document.getElementById('queueTicker');
+  const stepCounter = document.getElementById('stepCounter');
+  const logCount = document.getElementById('logCount');
+  const playBtn = document.getElementById('playBtn');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const speedInput = document.getElementById('speed');
+  const resultsWrap = document.getElementById('resultsWrap');
+  const resultsPlaceholder = document.getElementById('resultsPlaceholder');
+  const resultsBody = document.getElementById('resultsBody');
+
+  function renderQueue(heap){
+    queueEl.innerHTML = '';
+    if(!heap.length){
+      const empty = document.createElement('div');
+      empty.className = 'ticker-empty';
+      empty.textContent = idx >= frames.length-1 ? 'Queue empty — every vertex settled.' : 'Press Run to begin.';
+      queueEl.appendChild(empty);
+      return;
+    }
+    const sorted = heap.slice().sort((a,b) => a[0]-b[0] || a[1]-b[1]);
+    sorted.forEach((item, i) => {
+      const chip = document.createElement('span');
+      chip.className = 'chip' + (i===0 ? ' min' : '');
+      chip.textContent = `${item[0]} → v${item[1]}`;
+      queueEl.appendChild(chip);
+    });
+  }
+
+  function renderLog(upToIndex){
+    logEl.innerHTML = '';
+    for(let i=0; i<=upToIndex; i++){
+      const f = frames[i];
+      const row = document.createElement('div');
+      row.className = 'log-entry ' + f.type + (i===upToIndex ? ' latest' : '');
+      const tag = document.createElement('span');
+      tag.className = 'tag';
+      const text = document.createElement('span');
+      text.textContent = f.log;
+      row.appendChild(tag);
+      row.appendChild(text);
+      logEl.appendChild(row);
+    }
+    logEl.scrollTop = logEl.scrollHeight;
+    logCount.textContent = `${upToIndex+1} event${upToIndex===0?'':'s'}`;
+  }
+
+  function renderResults(){
+    const isDone = idx === frames.length - 1;
+    if(!isDone){
+      resultsWrap.classList.remove('show');
+      resultsPlaceholder.style.display = 'block';
+      return;
+    }
+    resultsPlaceholder.style.display = 'none';
+    resultsBody.innerHTML = '';
+    for(let v=0; v<n; v++){
+      const path = reconstructPath(finalPrev, source, v);
+      const pathStr = path.length ? path.join(' → ') : 'No path';
+      const distStr = finalDist[v] === Infinity ? 'INF' : finalDist[v];
+      const tr = document.createElement('tr');
+      if(v === source) tr.className = 'source-row';
+      tr.innerHTML = `<td>${v}</td><td class="dist-val">${distStr}</td><td>${pathStr}</td>`;
+      resultsBody.appendChild(tr);
+    }
+    resultsWrap.classList.add('show');
+  }
+
+  function renderFrame(){
+    const f = frames[idx];
+
+    for(let v=0; v<n; v++){
+      const g = document.getElementById(`node-${v}`);
+      g.classList.remove('visited','active','frontier');
+      if(f.visited.has(v)) g.classList.add('visited');
+      if(f.active === v && (f.type==='pop' || f.type==='settle' || f.type==='skip')) g.classList.add('active');
+      if(!f.visited.has(v) && f.dist[v] !== Infinity) g.classList.add('frontier');
+      document.getElementById(`dist-${v}`).textContent = f.dist[v] === Infinity ? '∞' : f.dist[v];
+    }
+
+    document.querySelectorAll('.edge').forEach(e => e.classList.remove('relaxing'));
+    if(f.edge){
+      const e = document.getElementById(`edge-${f.edge[0]}-${f.edge[1]}`);
+      if(e) e.classList.add('relaxing');
+    }
+
+    renderQueue(f.heap);
+    renderLog(idx);
+    renderResults();
+
+    stepCounter.textContent = `Step ${idx} / ${frames.length-1}`;
+    prevBtn.disabled = idx === 0;
+    nextBtn.disabled = idx === frames.length-1;
+    if(idx === frames.length-1){
+      stopPlaying();
+      playBtn.textContent = 'Replay';
+    } else {
+      playBtn.textContent = playing ? 'Pause' : 'Run';
+    }
+  }
+
+  function goTo(i){
+    idx = Math.max(0, Math.min(frames.length-1, i));
+    renderFrame();
+  }
+
+  function speedMs(){
+    const v = +speedInput.value;
+    return {1:1700, 2:1200, 3:850, 4:550, 5:320}[v];
+  }
+
+  function startPlaying(){
+    if(idx === frames.length-1) idx = 0;
+    playing = true;
+    playBtn.textContent = 'Pause';
+    tick();
+  }
+  function tick(){
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if(!playing) return;
+      if(idx < frames.length-1){
+        idx++;
+        renderFrame();
+        if(idx < frames.length-1) tick();
+      } else {
+        stopPlaying();
+      }
+    }, speedMs());
+  }
+  function stopPlaying(){
+    playing = false;
+    clearTimeout(timer);
+    if(idx < frames.length-1) playBtn.textContent = 'Run';
+  }
+
+  playBtn.addEventListener('click', () => {
+    if(playing){ stopPlaying(); playBtn.textContent = 'Run'; }
+    else startPlaying();
+  });
+  nextBtn.addEventListener('click', () => { stopPlaying(); goTo(idx+1); });
+  prevBtn.addEventListener('click', () => { stopPlaying(); goTo(idx-1); });
+  resetBtn.addEventListener('click', () => { stopPlaying(); goTo(0); });
+
+  // ---------------- Source code panel ----------------
+  document.getElementById('codeBlock').textContent = `def dijkstra(graph, source):
+    n = len(graph)
+    dist = [float("inf")] * n
+    prev = [None] * n
+    dist[source] = 0
+
+    pq = [(0, source)]
+    visited = set()
+
+    while pq:
+        d, u = heapq.heappop(pq)
+        if u in visited:
+            continue
+        visited.add(u)
+
+        for v, w in graph[u]:
+            if dist[u] + w < dist[v]:
+                dist[v] = dist[u] + w
+                prev[v] = u
+                heapq.heappush(pq, (dist[v], v))
+
+    return dist, prev
+
+graph = {
+    0: [(1, 4), (2, 1)],
+    1: [(3, 1)],
+    2: [(1, 2), (3, 5)],
+    3: [(4, 3)],
+    4: [(5, 2)],
+    5: []
+}`;
+
+  renderFrame();
+})();
+</script>
+</body>
+</html>
