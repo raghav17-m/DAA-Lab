@@ -1,0 +1,614 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>N-Queens — Backtracking Solver</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,500;9..144,600;9..144,700&family=Source+Sans+3:wght@400;500;600&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#191310;
+    --bg-panel:#221B16;
+    --bg-elevated:#2C231C;
+    --line:rgba(240,230,210,0.10);
+    --line-strong:rgba(240,230,210,0.22);
+    --text:#F0E6D2;
+    --text-muted:#B3A28C;
+    --text-faint:#7A6A56;
+    --gold:#D2A73A;
+    --gold-dim:rgba(210,167,58,0.16);
+    --garnet:#C15B4E;
+    --garnet-dim:rgba(193,91,78,0.18);
+    --sq-light:#EEE4D2;
+    --sq-dark:#4A3A2B;
+    --radius-sm:6px;
+    --radius-md:12px;
+    --radius-lg:20px;
+    --font-display:'Fraunces', serif;
+    --font-body:'Source Sans 3', sans-serif;
+    --font-mono:'Space Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(ellipse 900px 480px at 92% -10%, rgba(210,167,58,0.06), transparent 55%),
+      radial-gradient(ellipse 700px 480px at 4% 25%, rgba(193,91,78,0.05), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font-family:var(--font-body);}
+  :focus-visible{outline:2px solid var(--gold); outline-offset:2px;}
+  .wrap{max-width:1180px; margin:0 auto; padding:0 28px;}
+
+  /* Header */
+  header.hero{padding:58px 0 34px; border-bottom:1px solid var(--line);}
+  .brandmark{display:flex; align-items:center; gap:10px; font-family:var(--font-mono); font-size:11.5px; letter-spacing:0.14em; color:var(--text-muted); text-transform:uppercase; margin-bottom:24px;}
+  .brandmark .dot{width:7px; height:7px; border-radius:50%; background:var(--gold); box-shadow:0 0 8px var(--gold);}
+  .hero-grid{display:grid; grid-template-columns:1.3fr 1fr; gap:40px; align-items:end;}
+  h1{font-family:var(--font-display); font-weight:600; font-style:italic; font-size:clamp(34px,5vw,52px); line-height:1.05; margin:0 0 14px; letter-spacing:-0.01em;}
+  h1 .accent{color:var(--gold); font-style:normal; font-weight:700;}
+  .hero-sub{color:var(--text-muted); font-size:16px; max-width:48ch; margin:0;}
+  .hero-meta{font-family:var(--font-mono); font-size:12.5px; color:var(--text-faint); display:flex; flex-direction:column; gap:6px; border-left:1px solid var(--line-strong); padding-left:20px;}
+  .hero-meta strong{color:var(--text-muted); font-weight:500;}
+
+  /* Tabs */
+  .tabs{display:flex; gap:8px; padding:26px 0 0;}
+  .tab{
+    font-family:var(--font-mono); font-size:13px; letter-spacing:0.03em;
+    padding:9px 20px; border-radius:999px; border:1px solid var(--line-strong);
+    background:transparent; color:var(--text-muted); cursor:pointer;
+    transition:all .2s ease;
+  }
+  .tab:hover{border-color:var(--gold); color:var(--gold);}
+  .tab.active{background:var(--gold); border-color:var(--gold); color:#241A05; font-weight:700;}
+
+  /* Stage */
+  .stage{padding:26px 0 40px; display:grid; grid-template-columns:1.35fr 1fr; gap:22px; align-items:start;}
+  .panel{background:var(--bg-panel); border:1px solid var(--line); border-radius:var(--radius-lg); overflow:hidden;}
+  .panel-head{display:flex; align-items:center; justify-content:space-between; padding:15px 20px; border-bottom:1px solid var(--line);}
+  .panel-title{font-family:var(--font-mono); font-size:10.5px; letter-spacing:0.14em; text-transform:uppercase; color:var(--text-muted);}
+  .panel-badge{font-family:var(--font-mono); font-size:10.5px; color:var(--text-faint);}
+
+  .board-area{padding:24px; display:flex; flex-direction:column; align-items:center; gap:16px;}
+  .status-line{
+    font-family:var(--font-display); font-weight:500; font-size:17px;
+    color:var(--text); text-align:center; min-height:26px;
+  }
+  .status-line .hl{color:var(--gold); font-weight:700; font-style:normal;}
+  .status-line .hl.bad{color:var(--garnet);}
+
+  .board-frame{position:relative; width:456px; max-width:100%; aspect-ratio:1/1;}
+  #board{
+    display:grid; width:100%; height:100%;
+    border:2px solid var(--line-strong); border-radius:8px; overflow:hidden;
+    box-shadow:0 12px 30px rgba(0,0,0,0.35);
+    transition:box-shadow .3s ease;
+  }
+  .board-frame.win #board{box-shadow:0 0 0 3px var(--gold), 0 12px 30px rgba(0,0,0,0.35);}
+  #attackOverlay{position:absolute; inset:0; width:100%; height:100%; pointer-events:none;}
+
+  .cell{position:relative; display:flex; align-items:center; justify-content:center; transition:background .18s ease;}
+  .cell.light{background:var(--sq-light);}
+  .cell.dark{background:var(--sq-dark);}
+  .cell.current-row{box-shadow:inset 0 0 0 3px var(--gold);}
+  .cell.reject{background:var(--garnet) !important;}
+  .cell.attacker{box-shadow:inset 0 0 0 3px var(--garnet);}
+  .queen{font-size:min(6vw,42px); line-height:1; user-select:none;}
+  .cell.light .queen{color:#241A05;}
+  .cell.dark .queen{color:var(--gold);}
+  .coord-r, .coord-c{position:absolute; font-family:var(--font-mono); font-size:9px; color:rgba(0,0,0,0.35); pointer-events:none;}
+  .cell.dark .coord-r, .cell.dark .coord-c{color:rgba(240,230,210,0.35);}
+  .coord-r{top:2px; left:3px;}
+  .coord-c{bottom:2px; right:3px;}
+
+  .controls{display:flex; align-items:center; gap:8px; padding:6px 20px 20px; flex-wrap:wrap; justify-content:center;}
+  .btn{font-family:var(--font-mono); font-size:11.5px; letter-spacing:0.03em; padding:8px 14px; border-radius:999px; border:1px solid var(--line-strong); background:transparent; color:var(--text); cursor:pointer; transition:all .2s ease;}
+  .btn:hover:not(:disabled){border-color:var(--gold); color:var(--gold);}
+  .btn:disabled{opacity:0.35; cursor:not-allowed;}
+  .btn.primary{background:var(--gold); color:#241A05; border-color:var(--gold); font-weight:700;}
+  .btn.primary:hover:not(:disabled){opacity:0.88; color:#241A05;}
+  .speed-control{display:flex; align-items:center; gap:8px; font-family:var(--font-mono); font-size:10.5px; color:var(--text-faint); width:100%; justify-content:center; margin-top:4px;}
+  input[type=range]{accent-color:var(--gold); width:120px;}
+
+  .legend{display:flex; gap:14px; flex-wrap:wrap; justify-content:center; padding:0 20px 18px; font-family:var(--font-mono); font-size:10px; color:var(--text-faint);}
+  .legend span{display:inline-flex; align-items:center; gap:6px;}
+  .legend i{width:10px; height:10px; border-radius:2px; display:inline-block; border:1.5px solid var(--line-strong);}
+  .legend i.lg{box-shadow:inset 0 0 0 2px var(--gold); background:transparent;}
+  .legend i.lr{background:var(--garnet);}
+  .legend i.la{box-shadow:inset 0 0 0 2px var(--garnet); background:transparent;}
+
+  /* Side column */
+  .side-col{display:flex; flex-direction:column; gap:22px;}
+  .stat-grid{display:grid; grid-template-columns:1fr 1fr; gap:1px; background:var(--line);}
+  .stat-cell{background:var(--bg-panel); padding:16px 18px;}
+  .stat-cell .k{font-family:var(--font-mono); font-size:9.5px; letter-spacing:0.1em; text-transform:uppercase; color:var(--text-faint); margin-bottom:6px;}
+  .stat-cell .v{font-family:var(--font-display); font-weight:700; font-size:26px; color:var(--text);}
+  .stat-cell.gold .v{color:var(--gold);}
+  .stat-cell.garnet .v{color:var(--garnet);}
+
+  .jumprow{display:flex; gap:8px; padding:14px 18px; border-top:1px solid var(--line); flex-wrap:wrap;}
+
+  .feed{height:200px; overflow-y:auto; padding:6px 18px 16px; display:flex; flex-direction:column-reverse; gap:8px;}
+  .feed-entry{font-family:var(--font-mono); font-size:11px; line-height:1.5; color:var(--text-muted); display:flex; gap:8px;}
+  .feed-entry .tag{flex:0 0 auto; width:7px; height:7px; border-radius:2px; margin-top:5px;}
+  .feed-entry.place .tag{background:var(--gold);}
+  .feed-entry.undo .tag{background:var(--garnet);}
+  .feed-entry.solution .tag{background:#8FD1A6;}
+  .feed-entry.reject .tag{background:var(--text-faint);}
+  .feed-entry.row .tag{background:var(--text-faint);}
+  .feed-entry.latest{color:var(--text);}
+
+  /* Gallery */
+  .gallery-wrap{padding:0 0 50px;}
+  .gallery-head{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:14px; gap:16px; flex-wrap:wrap;}
+  .gallery-head h2{font-family:var(--font-display); font-style:italic; font-weight:600; font-size:22px; margin:0;}
+  .gallery-note{font-family:var(--font-mono); font-size:11.5px; color:var(--text-faint);}
+  .gallery{display:grid; grid-template-columns:repeat(auto-fill, minmax(96px,1fr)); gap:12px;}
+  .mini{background:var(--bg-panel); border:1px solid var(--line); border-radius:var(--radius-sm); padding:8px; text-align:center;}
+  .mini-board{display:grid; width:100%; aspect-ratio:1/1; border-radius:3px; overflow:hidden; margin-bottom:6px;}
+  .mini-cell{display:flex; align-items:center; justify-content:center;}
+  .mini-cell.light{background:var(--sq-light);}
+  .mini-cell.dark{background:var(--sq-dark);}
+  .mini-cell .q{font-size:min(3vw,14px); color:var(--gold);}
+  .mini-cell.light .q{color:#241A05;}
+  .mini-label{font-family:var(--font-mono); font-size:10px; color:var(--text-faint);}
+  .gallery-empty{font-family:var(--font-mono); font-size:12.5px; color:var(--text-faint); padding:30px; text-align:center; border:1px dashed var(--line-strong); border-radius:var(--radius-md);}
+
+  /* About */
+  .about{padding:6px 0 60px; display:grid; grid-template-columns:repeat(3,1fr); gap:16px;}
+  .plate{background:var(--bg-panel); border:1px solid var(--line); border-radius:var(--radius-md); padding:18px 20px;}
+  .plate .k{font-family:var(--font-mono); font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:var(--text-faint); margin-bottom:8px;}
+  .plate .v{font-family:var(--font-display); font-weight:700; font-size:20px;}
+  .plate .v small{display:block; font-family:var(--font-mono); font-size:11px; color:var(--text-muted); font-weight:400; margin-top:4px;}
+  details.code-box{grid-column:1/-1; background:var(--bg-panel); border:1px solid var(--line); border-radius:var(--radius-md); padding:2px 0;}
+  details.code-box summary{cursor:pointer; padding:16px 20px; font-family:var(--font-mono); font-size:11.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-muted); list-style:none;}
+  details.code-box summary::-webkit-details-marker{display:none;}
+  details.code-box summary::before{content:'▸ '; color:var(--gold);}
+  details.code-box[open] summary::before{content:'▾ ';}
+  details.code-box pre{margin:0; padding:0 20px 20px; font-family:var(--font-mono); font-size:12px; line-height:1.6; color:var(--text-muted); overflow-x:auto; white-space:pre;}
+
+  footer{border-top:1px solid var(--line); padding:24px 0 50px; font-family:var(--font-mono); font-size:11px; color:var(--text-faint); text-align:center;}
+
+  @media (max-width:880px){
+    .hero-grid{grid-template-columns:1fr;}
+    .hero-meta{border-left:none; padding-left:0; border-top:1px solid var(--line-strong); padding-top:14px; flex-direction:row; flex-wrap:wrap; gap:16px;}
+    .stage{grid-template-columns:1fr;}
+    .about{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="brandmark"><span class="dot"></span> Backtracking · Constraint Satisfaction</div>
+    <div class="hero-grid">
+      <div>
+        <h1>The <span class="accent">N-Queens</span><br>Backtracking Solver</h1>
+        <p class="hero-sub">Place one queen per row, left to right, testing every column against the queens already on the board. When a column shares a column or a diagonal with an existing queen, retreat and try the next one — that retreat is a backtrack.</p>
+      </div>
+      <div class="hero-meta">
+        <div><strong>Board sizes</strong> — N = 4, 6, 8</div>
+        <div><strong>Constraint</strong> — no shared row, column, or diagonal</div>
+        <div><strong>Strategy</strong> — depth-first backtracking</div>
+      </div>
+    </div>
+    <div class="tabs" id="tabs">
+      <button class="tab" data-n="4">N = 4</button>
+      <button class="tab" data-n="6">N = 6</button>
+      <button class="tab" data-n="8">N = 8</button>
+    </div>
+  </header>
+
+  <section class="stage">
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Board</span>
+        <span class="panel-badge" id="stepCounter">Step 0 / 0</span>
+      </div>
+      <div class="board-area">
+        <div class="status-line" id="statusLine">Press Run to start solving.</div>
+        <div class="board-frame" id="boardFrame">
+          <div id="board"></div>
+          <svg id="attackOverlay"></svg>
+        </div>
+      </div>
+      <div class="legend">
+        <span><i class="lg"></i> Current row</span>
+        <span><i class="lr"></i> Rejected square</span>
+        <span><i class="la"></i> Attacking queen</span>
+      </div>
+      <div class="controls">
+        <button class="btn" id="resetBtn">Reset</button>
+        <button class="btn" id="prevBtn">◂ Prev</button>
+        <button class="btn primary" id="playBtn">Run</button>
+        <button class="btn" id="nextBtn">Next ▸</button>
+        <button class="btn" id="nextSolBtn">Next Solution ⇥</button>
+        <button class="btn" id="endBtn">Skip to End ⇥⇥</button>
+        <div class="speed-control">
+          <span>Slow</span>
+          <input type="range" id="speed" min="1" max="6" value="4" step="1">
+          <span>Fast</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col">
+      <div class="panel">
+        <div class="panel-head"><span class="panel-title">Search Stats</span></div>
+        <div class="stat-grid">
+          <div class="stat-cell"><div class="k">Attempts</div><div class="v" id="statAttempts">0</div></div>
+          <div class="stat-cell garnet"><div class="k">Backtracks</div><div class="v" id="statBacktracks">0</div></div>
+          <div class="stat-cell gold"><div class="k">Solutions found</div><div class="v" id="statSolutions">0</div></div>
+          <div class="stat-cell"><div class="k">Current row</div><div class="v" id="statRow">–</div></div>
+        </div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Move Feed</span>
+          <span class="panel-badge" id="feedRange">–</span>
+        </div>
+        <div class="feed" id="feed"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="gallery-wrap">
+    <div class="gallery-head">
+      <h2>Solutions discovered</h2>
+      <span class="gallery-note" id="galleryNote">0 of 0 found so far</span>
+    </div>
+    <div id="galleryEmpty" class="gallery-empty">No solutions recorded yet — step or run the solver to fill this gallery.</div>
+    <div class="gallery" id="gallery"></div>
+  </section>
+
+  <section class="about">
+    <div class="plate"><div class="k">Worst-case time</div><div class="v">O(N!)<small>The classic backtracking bound for placing N queens.</small></div></div>
+    <div class="plate"><div class="k">Space</div><div class="v">O(N)<small>One board array plus the recursion stack, each of length N.</small></div></div>
+    <div class="plate"><div class="k">Safety check</div><div class="v">O(row)<small>Each placement is checked against every queen already placed.</small></div></div>
+    <details class="code-box">
+      <summary>View the Python source this solver is running</summary>
+      <pre id="codeBlock"></pre>
+    </details>
+  </section>
+
+  <footer>Built from an N-Queens backtracking experiment · rendered as a live solver, not a static diagram</footer>
+</div>
+
+<script>
+(function(){
+  const NS = "http://www.w3.org/2000/svg";
+  const BOARD_PX = 456;
+
+  const tabsEl = document.getElementById('tabs');
+  const boardEl = document.getElementById('board');
+  const boardFrame = document.getElementById('boardFrame');
+  const overlay = document.getElementById('attackOverlay');
+  const statusLine = document.getElementById('statusLine');
+  const stepCounter = document.getElementById('stepCounter');
+  const statAttempts = document.getElementById('statAttempts');
+  const statBacktracks = document.getElementById('statBacktracks');
+  const statSolutions = document.getElementById('statSolutions');
+  const statRow = document.getElementById('statRow');
+  const feedEl = document.getElementById('feed');
+  const feedRange = document.getElementById('feedRange');
+  const galleryEl = document.getElementById('gallery');
+  const galleryEmpty = document.getElementById('galleryEmpty');
+  const galleryNote = document.getElementById('galleryNote');
+  const playBtn = document.getElementById('playBtn');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const nextSolBtn = document.getElementById('nextSolBtn');
+  const endBtn = document.getElementById('endBtn');
+  const speedInput = document.getElementById('speed');
+
+  overlay.setAttribute('viewBox', `0 0 ${BOARD_PX} ${BOARD_PX}`);
+
+  let N = 4;
+  let events = [];
+  let solutions = [];
+  let idx = 0, playing = false, timer = null;
+
+  // ---------------- Algorithm: generate trace, mirroring the Python source ----------------
+  function isSafeDetailed(board, row, col){
+    for(let prevRow = 0; prevRow < row; prevRow++){
+      const placed = board[prevRow];
+      if(placed === col) return prevRow;
+      if(Math.abs(prevRow - row) === Math.abs(placed - col)) return prevRow;
+    }
+    return -1;
+  }
+
+  function buildEvents(n){
+    const board = new Array(n).fill(-1);
+    const evs = [];
+    const sols = [];
+
+    function backtrack(row){
+      evs.push({type:'row', row, board: board.slice()});
+      if(row === n){
+        sols.push(board.slice());
+        evs.push({type:'solution', row, board: board.slice(), solIndex: sols.length - 1});
+        return;
+      }
+      for(let col = 0; col < n; col++){
+        const conflictRow = isSafeDetailed(board, row, col);
+        evs.push({type:'try', row, col, conflictRow, board: board.slice()});
+        if(conflictRow === -1){
+          board[row] = col;
+          evs.push({type:'place', row, col, board: board.slice()});
+          backtrack(row + 1);
+          board[row] = -1;
+          evs.push({type:'undo', row, col, board: board.slice()});
+        }
+      }
+    }
+    backtrack(0);
+    return {evs, sols};
+  }
+
+  // ---------------- Board rendering ----------------
+  function buildBoard(n){
+    boardEl.innerHTML = '';
+    boardEl.style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+    boardEl.style.gridTemplateRows = `repeat(${n}, 1fr)`;
+    for(let r = 0; r < n; r++){
+      for(let c = 0; c < n; c++){
+        const cell = document.createElement('div');
+        cell.className = 'cell ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+        cell.id = `cell-${r}-${c}`;
+        if(c === 0){ const cr = document.createElement('span'); cr.className='coord-r'; cr.textContent = r; cell.appendChild(cr); }
+        if(r === n - 1){ const cc = document.createElement('span'); cc.className='coord-c'; cc.textContent = c; cell.appendChild(cc); }
+        const q = document.createElement('span');
+        q.className = 'queen';
+        q.id = `queen-${r}-${c}`;
+        q.textContent = '♛';
+        q.style.display = 'none';
+        cell.appendChild(q);
+        boardEl.appendChild(cell);
+      }
+    }
+  }
+
+  function cellCenter(n, r, c){
+    const s = BOARD_PX / n;
+    return [ (c + 0.5) * s, (r + 0.5) * s ];
+  }
+
+  function clearBoardState(n){
+    for(let r = 0; r < n; r++){
+      for(let c = 0; c < n; c++){
+        const cell = document.getElementById(`cell-${r}-${c}`);
+        cell.classList.remove('current-row','reject','attacker');
+        document.getElementById(`queen-${r}-${c}`).style.display = 'none';
+      }
+    }
+    overlay.innerHTML = '';
+  }
+
+  // ---------------- Counting (recomputed on jumps; cheap for these N) ----------------
+  function countsUpTo(i){
+    let attempts = 0, backtracks = 0, sols = 0;
+    for(let k = 0; k <= i; k++){
+      const t = events[k].type;
+      if(t === 'try') attempts++;
+      else if(t === 'undo') backtracks++;
+      else if(t === 'solution') sols++;
+    }
+    return {attempts, backtracks, sols};
+  }
+
+  function statusFor(ev, n){
+    if(ev.type === 'row'){
+      return ev.row === n ? `Row ${n} reached — every queen placed.` : `Advance to row <span class="hl">${ev.row}</span>. Try columns left to right.`;
+    }
+    if(ev.type === 'try'){
+      return ev.conflictRow === -1
+        ? `Testing row ${ev.row}, column <span class="hl">${ev.col}</span> — clear so far.`
+        : `Testing row ${ev.row}, column ${ev.col} — <span class="hl bad">blocked</span> by the queen on row ${ev.conflictRow}.`;
+    }
+    if(ev.type === 'place') return `Queen placed at row ${ev.row}, column <span class="hl">${ev.col}</span>.`;
+    if(ev.type === 'undo') return `Backtrack — remove the queen at row ${ev.row}, column ${ev.col}.`;
+    if(ev.type === 'solution') return `<span class="hl">Solution recorded.</span> All ${n} queens are safely placed.`;
+    return '';
+  }
+
+  function feedLabel(ev){
+    if(ev.type === 'row') return {cls:'row', text: ev.row === (N) ? `Reached row ${ev.row} — board full.` : `Enter row ${ev.row}.`};
+    if(ev.type === 'try') return {cls: ev.conflictRow === -1 ? 'row' : 'reject', text: ev.conflictRow === -1 ? `Try (${ev.row},${ev.col}) — safe.` : `Try (${ev.row},${ev.col}) — conflicts with row ${ev.conflictRow}.`};
+    if(ev.type === 'place') return {cls:'place', text:`Place queen at (${ev.row},${ev.col}).`};
+    if(ev.type === 'undo') return {cls:'undo', text:`Undo queen at (${ev.row},${ev.col}) — backtrack.`};
+    if(ev.type === 'solution') return {cls:'solution', text:`Solution #${ev.solIndex + 1} found.`};
+    return {cls:'row', text:''};
+  }
+
+  function renderFeed(){
+    const start = Math.max(0, idx - 24);
+    feedEl.innerHTML = '';
+    for(let i = start; i <= idx; i++){
+      const {cls, text} = feedLabel(events[i]);
+      const row = document.createElement('div');
+      row.className = 'feed-entry ' + cls + (i === idx ? ' latest' : '');
+      const tag = document.createElement('span'); tag.className = 'tag';
+      const t = document.createElement('span'); t.textContent = text;
+      row.appendChild(tag); row.appendChild(t);
+      feedEl.appendChild(row);
+    }
+    feedRange.textContent = `showing ${start+1}–${idx+1} of ${events.length}`;
+  }
+
+  function renderGallery(count){
+    galleryEl.innerHTML = '';
+    galleryEmpty.style.display = count === 0 ? 'block' : 'none';
+    for(let s = 0; s < count; s++){
+      const sol = solutions[s];
+      const mini = document.createElement('div');
+      mini.className = 'mini';
+      const mb = document.createElement('div');
+      mb.className = 'mini-board';
+      mb.style.gridTemplateColumns = `repeat(${N}, 1fr)`;
+      mb.style.gridTemplateRows = `repeat(${N}, 1fr)`;
+      for(let r = 0; r < N; r++){
+        for(let c = 0; c < N; c++){
+          const mc = document.createElement('div');
+          mc.className = 'mini-cell ' + ((r + c) % 2 === 0 ? 'light' : 'dark');
+          if(sol[r] === c){ const q = document.createElement('span'); q.className = 'q'; q.textContent = '♛'; mc.appendChild(q); }
+          mb.appendChild(mc);
+        }
+      }
+      const label = document.createElement('div');
+      label.className = 'mini-label';
+      label.textContent = `#${s + 1}`;
+      mini.appendChild(mb);
+      mini.appendChild(label);
+      galleryEl.appendChild(mini);
+    }
+    galleryNote.textContent = `${count} of ${solutions.length} found so far`;
+  }
+
+  function renderFrame(){
+    const ev = events[idx];
+    clearBoardState(N);
+
+    const board = ev.board;
+    for(let r = 0; r < N; r++){
+      if(board[r] !== -1) document.getElementById(`queen-${r}-${board[r]}`).style.display = 'flex';
+    }
+
+    const activeRow = ev.row !== undefined ? ev.row : null;
+    if(activeRow !== null && activeRow < N){
+      for(let c = 0; c < N; c++) document.getElementById(`cell-${activeRow}-${c}`).classList.add('current-row');
+    }
+
+    if(ev.type === 'try' && ev.conflictRow !== -1){
+      document.getElementById(`cell-${ev.row}-${ev.col}`).classList.add('reject');
+      const attackerCol = board[ev.conflictRow];
+      document.getElementById(`cell-${ev.conflictRow}-${attackerCol}`).classList.add('attacker');
+      const [ax, ay] = cellCenter(N, ev.conflictRow, attackerCol);
+      const [bx, by] = cellCenter(N, ev.row, ev.col);
+      const line = document.createElementNS(NS, 'line');
+      line.setAttribute('x1', ax); line.setAttribute('y1', ay);
+      line.setAttribute('x2', bx); line.setAttribute('y2', by);
+      line.setAttribute('stroke', '#C15B4E'); line.setAttribute('stroke-width', '2.5');
+      line.setAttribute('stroke-dasharray', '5 4');
+      overlay.appendChild(line);
+    }
+
+    boardFrame.classList.toggle('win', ev.type === 'solution');
+
+    const c = countsUpTo(idx);
+    statAttempts.textContent = c.attempts;
+    statBacktracks.textContent = c.backtracks;
+    statSolutions.textContent = c.sols;
+    statRow.textContent = (ev.row !== undefined && ev.row < N) ? ev.row : '–';
+
+    statusLine.innerHTML = statusFor(ev, N);
+    stepCounter.textContent = `Step ${idx} / ${events.length - 1}`;
+    renderFeed();
+    renderGallery(c.sols);
+
+    prevBtn.disabled = idx === 0;
+    nextBtn.disabled = idx === events.length - 1;
+    const solsAhead = events.slice(idx + 1).some(e => e.type === 'solution');
+    nextSolBtn.disabled = !solsAhead;
+    endBtn.disabled = idx === events.length - 1;
+
+    if(idx === events.length - 1){
+      stopPlaying();
+      playBtn.textContent = 'Replay';
+    } else {
+      playBtn.textContent = playing ? 'Pause' : 'Run';
+    }
+  }
+
+  function goTo(i){ idx = Math.max(0, Math.min(events.length - 1, i)); renderFrame(); }
+  function speedMs(){ const v = +speedInput.value; return {1:900,2:600,3:380,4:220,5:110,6:35}[v]; }
+
+  function startPlaying(){
+    if(idx === events.length - 1) idx = 0;
+    playing = true; playBtn.textContent = 'Pause'; tick();
+  }
+  function tick(){
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if(!playing) return;
+      if(idx < events.length - 1){
+        idx++; renderFrame();
+        if(idx < events.length - 1) tick();
+      } else stopPlaying();
+    }, speedMs());
+  }
+  function stopPlaying(){ playing = false; clearTimeout(timer); if(idx < events.length - 1) playBtn.textContent = 'Run'; }
+
+  playBtn.addEventListener('click', () => { if(playing){ stopPlaying(); playBtn.textContent='Run'; } else startPlaying(); });
+  nextBtn.addEventListener('click', () => { stopPlaying(); goTo(idx + 1); });
+  prevBtn.addEventListener('click', () => { stopPlaying(); goTo(idx - 1); });
+  resetBtn.addEventListener('click', () => { stopPlaying(); goTo(0); });
+  nextSolBtn.addEventListener('click', () => {
+    stopPlaying();
+    for(let i = idx + 1; i < events.length; i++){ if(events[i].type === 'solution'){ goTo(i); return; } }
+  });
+  endBtn.addEventListener('click', () => { stopPlaying(); goTo(events.length - 1); });
+
+  function loadN(n){
+    stopPlaying();
+    N = n;
+    const built = buildEvents(n);
+    events = built.evs;
+    solutions = built.sols;
+    buildBoard(n);
+    idx = 0;
+    document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', +t.dataset.n === n));
+    renderFrame();
+  }
+
+  tabsEl.addEventListener('click', e => {
+    const btn = e.target.closest('.tab');
+    if(!btn) return;
+    loadN(+btn.dataset.n);
+  });
+
+  document.getElementById('codeBlock').textContent = `def is_safe(board, row, col):
+    for prev_row in range(row):
+        placed = board[prev_row]
+        if placed == col:
+            return False
+        if abs(prev_row - row) == abs(placed - col):
+            return False
+    return True
+
+def solve_n_queens(n):
+    board = [-1] * n
+    solutions = []
+    backtrack_count = [0]
+
+    def backtrack(row):
+        if row == n:
+            solutions.append(board[:])
+            return
+        for col in range(n):
+            if is_safe(board, row, col):
+                board[row] = col
+                backtrack(row + 1)
+                board[row] = -1
+                backtrack_count[0] += 1
+
+    backtrack(0)
+    return solutions, backtrack_count[0]
+
+for n in [4, 6, 8]:
+    solutions, backtracks = solve_n_queens(n)
+    print(f'N={n}: {len(solutions)} solutions, {backtracks} backtracks')`;
+
+  loadN(4);
+})();
+</script>
+</body>
+</html>

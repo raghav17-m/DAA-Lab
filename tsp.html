@@ -1,0 +1,541 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Five-City Route Search — Brute-Force TSP</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Bebas+Neue&family=Work+Sans:wght@400;500;600&family=Roboto+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0A0F1C;
+    --bg-panel:#111A2C;
+    --bg-elevated:#182540;
+    --line:rgba(233,238,250,0.09);
+    --line-strong:rgba(233,238,250,0.20);
+    --text:#E9EEFA;
+    --text-muted:#8590B0;
+    --text-faint:#4F5A78;
+    --gold:#F0C24B;
+    --gold-dim:rgba(240,194,75,0.16);
+    --coral:#F2735A;
+    --coral-dim:rgba(242,115,90,0.16);
+    --mint:#6FE3B4;
+    --mint-dim:rgba(111,227,180,0.16);
+    --radius-sm:6px;
+    --radius-md:12px;
+    --radius-lg:20px;
+    --font-display:'Bebas Neue', sans-serif;
+    --font-body:'Work Sans', sans-serif;
+    --font-mono:'Roboto Mono', monospace;
+  }
+  *{box-sizing:border-box;}
+  body{
+    margin:0;
+    background:
+      radial-gradient(1.5px 1.5px at 20% 15%, rgba(233,238,250,0.5), transparent),
+      radial-gradient(1.5px 1.5px at 70% 30%, rgba(233,238,250,0.35), transparent),
+      radial-gradient(1px 1px at 45% 70%, rgba(233,238,250,0.4), transparent),
+      radial-gradient(1.5px 1.5px at 85% 80%, rgba(233,238,250,0.3), transparent),
+      radial-gradient(1px 1px at 10% 60%, rgba(233,238,250,0.3), transparent),
+      radial-gradient(ellipse 900px 500px at 85% -10%, rgba(240,194,75,0.06), transparent 55%),
+      var(--bg);
+    color:var(--text);
+    font-family:var(--font-body);
+    line-height:1.5;
+    -webkit-font-smoothing:antialiased;
+  }
+  button{font-family:var(--font-body);}
+  :focus-visible{outline:2px solid var(--gold); outline-offset:2px;}
+  .wrap{max-width:1180px; margin:0 auto; padding:0 28px;}
+
+  header.hero{padding:58px 0 34px; border-bottom:1px solid var(--line);}
+  .brandmark{display:flex; align-items:center; gap:10px; font-family:var(--font-mono); font-size:11.5px; letter-spacing:0.16em; color:var(--text-muted); text-transform:uppercase; margin-bottom:24px;}
+  .brandmark .dot{width:7px; height:7px; border-radius:50%; background:var(--gold); box-shadow:0 0 8px var(--gold);}
+  .hero-grid{display:grid; grid-template-columns:1.3fr 1fr; gap:40px; align-items:end;}
+  h1{font-family:var(--font-display); font-weight:400; font-size:clamp(40px,6vw,62px); line-height:0.96; letter-spacing:0.01em; margin:0 0 14px; text-transform:uppercase;}
+  h1 .accent{color:var(--gold);}
+  .hero-sub{color:var(--text-muted); font-size:16px; max-width:48ch; margin:0;}
+  .hero-meta{font-family:var(--font-mono); font-size:12.5px; color:var(--text-faint); display:flex; flex-direction:column; gap:6px; border-left:1px solid var(--line-strong); padding-left:20px;}
+  .hero-meta strong{color:var(--text-muted); font-weight:500;}
+
+  .stage{padding:38px 0; display:grid; grid-template-columns:1.4fr 1fr; gap:22px; align-items:start;}
+  .panel{background:var(--bg-panel); border:1px solid var(--line); border-radius:var(--radius-lg); overflow:hidden;}
+  .panel-head{display:flex; align-items:center; justify-content:space-between; padding:15px 20px; border-bottom:1px solid var(--line);}
+  .panel-title{font-family:var(--font-mono); font-size:10.5px; letter-spacing:0.14em; text-transform:uppercase; color:var(--text-muted);}
+  .panel-badge{font-family:var(--font-mono); font-size:10.5px; color:var(--text-faint);}
+
+  .map-canvas{padding:6px 4px 0;}
+  svg#routeMap{width:100%; height:auto; display:block;}
+  .grid-edge{stroke:rgba(233,238,250,0.06); stroke-width:1;}
+  .city-dot{fill:var(--bg-elevated); stroke:var(--line-strong); stroke-width:2;}
+  .city-dot.start{stroke:var(--gold);}
+  .city-label{font-family:var(--font-display); font-size:20px; fill:var(--text); text-anchor:middle; dominant-baseline:central;}
+  .city-tag{font-family:var(--font-mono); font-size:9px; fill:var(--text-faint); text-anchor:middle; letter-spacing:0.08em;}
+
+  .best-path{fill:none; stroke:var(--gold); stroke-width:2.5; stroke-dasharray:7 5; opacity:0.9; transition:stroke .3s;}
+  .best-path.flash{stroke:var(--mint);}
+  .cand-path{fill:none; stroke:var(--coral); stroke-width:3; opacity:0.95;}
+  .edge-label{font-family:var(--font-mono); font-size:10.5px; text-anchor:middle;}
+  .edge-label.gold{fill:var(--gold);}
+  .edge-label.coral{fill:var(--coral);}
+
+  .controls{display:flex; align-items:center; gap:9px; padding:15px 20px 19px; flex-wrap:wrap; border-top:1px solid var(--line); margin-top:4px;}
+  .btn{font-family:var(--font-mono); font-size:11.5px; letter-spacing:0.03em; padding:8px 14px; border-radius:999px; border:1px solid var(--line-strong); background:transparent; color:var(--text); cursor:pointer; transition:all .2s ease;}
+  .btn:hover:not(:disabled){border-color:var(--gold); color:var(--gold);}
+  .btn:disabled{opacity:0.35; cursor:not-allowed;}
+  .btn.primary{background:var(--gold); color:#241A05; border-color:var(--gold); font-weight:700;}
+  .btn.primary:hover:not(:disabled){opacity:0.88; color:#241A05;}
+  .speed-control{display:flex; align-items:center; gap:8px; margin-left:auto; font-family:var(--font-mono); font-size:10.5px; color:var(--text-faint);}
+  input[type=range]{accent-color:var(--gold); width:100px;}
+
+  .legend{display:flex; gap:16px; flex-wrap:wrap; padding:0 20px 16px; font-family:var(--font-mono); font-size:10.5px; color:var(--text-faint);}
+  .legend span{display:inline-flex; align-items:center; gap:6px;}
+  .legend i{width:16px; height:0; border-top:2.5px dashed var(--gold); display:inline-block;}
+  .legend i.solid{border-top-style:solid; border-top-color:var(--coral);}
+
+  /* Departure board */
+  .side-col{display:flex; flex-direction:column; gap:22px;}
+  .board-panel{background:#05080F; border:1px solid var(--line-strong); border-radius:var(--radius-md); padding:18px 20px;}
+  .board-row{display:flex; justify-content:space-between; align-items:baseline; padding:8px 0; border-bottom:1px dashed rgba(233,238,250,0.08);}
+  .board-row:last-child{border-bottom:none;}
+  .board-k{font-family:var(--font-mono); font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:var(--text-faint);}
+  .board-v{font-family:var(--font-mono); font-weight:700; font-size:17px; color:var(--gold); text-shadow:0 0 8px rgba(240,194,75,0.45); letter-spacing:0.04em;}
+  .board-v.route{font-size:14px; color:#DCE6F5; text-shadow:0 0 6px rgba(220,230,245,0.35);}
+  .board-v.record{color:var(--mint); text-shadow:0 0 8px rgba(111,227,180,0.45);}
+  .newrecord-flag{font-family:var(--font-mono); font-size:10.5px; color:var(--mint); text-align:center; padding-top:10px; opacity:0; transition:opacity .3s;}
+  .newrecord-flag.show{opacity:1;}
+
+  .feed{height:230px; overflow-y:auto; padding:6px 20px 16px; display:flex; flex-direction:column; gap:7px;}
+  .feed-entry{font-family:var(--font-mono); font-size:11.5px; line-height:1.5; color:var(--text-muted); display:flex; justify-content:space-between; gap:10px; padding:4px 0; border-bottom:1px solid var(--line);}
+  .feed-entry.record{color:var(--mint);}
+  .feed-entry.latest{color:var(--text); font-weight:600;}
+
+  /* Matrix + results */
+  .results{padding:8px 0 50px;}
+  .results-head{display:flex; align-items:baseline; justify-content:space-between; margin-bottom:16px; gap:16px; flex-wrap:wrap;}
+  .results-head h2{font-family:var(--font-display); font-size:28px; margin:0; letter-spacing:0.02em;}
+  .results-note{font-family:var(--font-mono); font-size:11.5px; color:var(--text-faint);}
+  .results-grid{display:grid; grid-template-columns:1.1fr 1fr; gap:20px; align-items:start;}
+  table{width:100%; border-collapse:collapse; background:var(--bg-panel); border:1px solid var(--line); border-radius:var(--radius-lg); overflow:hidden;}
+  th, td{padding:10px 12px; font-family:var(--font-mono); font-size:12.5px; text-align:center; border-bottom:1px solid var(--line); color:var(--text-muted);}
+  thead th{color:var(--text-faint); font-size:11px; letter-spacing:0.06em; text-transform:uppercase;}
+  tbody th{color:var(--text); text-align:left; padding-left:16px;}
+  tbody tr:last-child td, tbody tr:last-child th{border-bottom:none;}
+
+  .optimal-card{background:var(--bg-panel); border:1px solid var(--line); border-radius:var(--radius-lg); padding:22px;}
+  .optimal-route{font-family:var(--font-display); font-size:26px; color:var(--gold); letter-spacing:0.02em; margin-bottom:6px;}
+  .optimal-cost{font-family:var(--font-mono); font-size:13px; color:var(--text-muted); margin-bottom:16px;}
+  .verify-row{display:flex; justify-content:space-between; font-family:var(--font-mono); font-size:12.5px; color:var(--text-muted); padding:6px 0; border-bottom:1px solid var(--line);}
+  .verify-row:last-child{border-bottom:none; font-weight:700; color:var(--text);}
+
+  #resultsPlaceholder{font-family:var(--font-mono); font-size:12.5px; color:var(--text-faint); padding:34px 20px; text-align:center; background:var(--bg-panel); border:1px dashed var(--line-strong); border-radius:var(--radius-lg);}
+  #optimalWrap{opacity:0; transform:translateY(6px); transition:opacity .4s ease, transform .4s ease; pointer-events:none;}
+  #optimalWrap.show{opacity:1; transform:translateY(0); pointer-events:auto;}
+
+  .about{padding:6px 0 60px; display:grid; grid-template-columns:repeat(3,1fr); gap:16px;}
+  .plate{background:var(--bg-panel); border:1px solid var(--line); border-radius:var(--radius-md); padding:18px 20px;}
+  .plate .k{font-family:var(--font-mono); font-size:10px; letter-spacing:0.12em; text-transform:uppercase; color:var(--text-faint); margin-bottom:8px;}
+  .plate .v{font-family:var(--font-display); font-size:24px;}
+  .plate .v small{display:block; font-family:var(--font-mono); font-size:11px; color:var(--text-muted); font-weight:400; margin-top:4px; letter-spacing:0;}
+  details.code-box{grid-column:1/-1; background:var(--bg-panel); border:1px solid var(--line); border-radius:var(--radius-md); padding:2px 0;}
+  details.code-box summary{cursor:pointer; padding:16px 20px; font-family:var(--font-mono); font-size:11.5px; letter-spacing:0.08em; text-transform:uppercase; color:var(--text-muted); list-style:none;}
+  details.code-box summary::-webkit-details-marker{display:none;}
+  details.code-box summary::before{content:'▸ '; color:var(--gold);}
+  details.code-box[open] summary::before{content:'▾ ';}
+  details.code-box pre{margin:0; padding:0 20px 20px; font-family:var(--font-mono); font-size:12px; line-height:1.6; color:var(--text-muted); overflow-x:auto; white-space:pre;}
+
+  footer{border-top:1px solid var(--line); padding:24px 0 50px; font-family:var(--font-mono); font-size:11px; color:var(--text-faint); text-align:center;}
+
+  @media (max-width:880px){
+    .hero-grid{grid-template-columns:1fr;}
+    .hero-meta{border-left:none; padding-left:0; border-top:1px solid var(--line-strong); padding-top:14px; flex-direction:row; flex-wrap:wrap; gap:16px;}
+    .stage{grid-template-columns:1fr;}
+    .results-grid{grid-template-columns:1fr;}
+    .about{grid-template-columns:1fr;}
+  }
+</style>
+</head>
+<body>
+
+<div class="wrap">
+  <header class="hero">
+    <div class="brandmark"><span class="dot"></span> Combinatorial Optimization · Brute Force</div>
+    <div class="hero-grid">
+      <div>
+        <h1>Five-City <span class="accent">Route</span> Search</h1>
+        <p class="hero-sub">Every possible round trip through five cities gets flown and timed. With A fixed as home base, all 24 orderings of the remaining four stops are tested exhaustively until the cheapest loop is found.</p>
+      </div>
+      <div class="hero-meta">
+        <div><strong>Cities</strong> — A, B, C, D, E</div>
+        <div><strong>Home base</strong> — City A</div>
+        <div><strong>Tours tested</strong> — 4! = 24</div>
+        <div><strong>Method</strong> — exhaustive permutation search</div>
+      </div>
+    </div>
+  </header>
+
+  <section class="stage">
+    <div class="panel">
+      <div class="panel-head">
+        <span class="panel-title">Route Map</span>
+        <span class="panel-badge" id="stepCounter">Step 0 / 0</span>
+      </div>
+      <div class="map-canvas">
+        <svg id="routeMap" viewBox="0 0 620 460" xmlns="http://www.w3.org/2000/svg">
+          <defs>
+            <marker id="arrowGold" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#F0C24B"></path>
+            </marker>
+            <marker id="arrowCoral" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+              <path d="M0,0 L10,5 L0,10 z" fill="#F2735A"></path>
+            </marker>
+          </defs>
+          <g id="gridLayer"></g>
+          <g id="bestPathLayer"></g>
+          <g id="candPathLayer"></g>
+          <g id="cityLayer"></g>
+        </svg>
+      </div>
+      <div class="legend">
+        <span><i></i> Reigning best tour</span>
+        <span><i class="solid"></i> Tour being tested</span>
+      </div>
+      <div class="controls">
+        <button class="btn" id="resetBtn">Reset</button>
+        <button class="btn" id="prevBtn">◂ Prev</button>
+        <button class="btn primary" id="playBtn">Run</button>
+        <button class="btn" id="nextBtn">Next ▸</button>
+        <button class="btn" id="jumpBtn">Jump to Discovery</button>
+        <div class="speed-control">
+          <span>Slow</span>
+          <input type="range" id="speed" min="1" max="5" value="3" step="1">
+          <span>Fast</span>
+        </div>
+      </div>
+    </div>
+
+    <div class="side-col">
+      <div class="board-panel">
+        <div class="board-row"><span class="board-k">Tour No.</span><span class="board-v" id="bdTourNo">– / 24</span></div>
+        <div class="board-row"><span class="board-k">Route</span><span class="board-v route" id="bdRoute">—</span></div>
+        <div class="board-row"><span class="board-k">Cost</span><span class="board-v" id="bdCost">—</span></div>
+        <div class="board-row"><span class="board-k">Record</span><span class="board-v record" id="bdRecord">—</span></div>
+        <div class="newrecord-flag" id="newRecordFlag">✦ NEW RECORD ✦</div>
+      </div>
+      <div class="panel">
+        <div class="panel-head">
+          <span class="panel-title">Tour Log</span>
+          <span class="panel-badge" id="logCount">0 / 24</span>
+        </div>
+        <div class="feed" id="feed"></div>
+      </div>
+    </div>
+  </section>
+
+  <section class="results">
+    <div class="results-head">
+      <h2>Cost Matrix &amp; Optimal Tour</h2>
+      <span class="results-note">The right‑hand card fills in once all 24 tours are tested</span>
+    </div>
+    <div class="results-grid">
+      <table id="matrixTable"></table>
+      <div>
+        <div id="resultsPlaceholder">Press Run to search — the optimal tour appears here once every permutation has been tested.</div>
+        <div id="optimalWrap">
+          <div class="optimal-card">
+            <div class="optimal-route" id="optRoute">—</div>
+            <div class="optimal-cost" id="optCost">—</div>
+            <div id="verifyList"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <section class="about">
+    <div class="plate"><div class="k">Time complexity</div><div class="v">O((n-1)!)<small>Every permutation of the non-start cities is enumerated and summed.</small></div></div>
+    <div class="plate"><div class="k">Space complexity</div><div class="v">O(n)<small>One path array per candidate tour, plus the best found so far.</small></div></div>
+    <div class="plate"><div class="k">Why brute force</div><div class="v">Guaranteed optimal<small>At n=5 exhaustive search is instant; it grows factorially from here.</small></div></div>
+    <details class="code-box">
+      <summary>View the Python source this search is running</summary>
+      <pre id="codeBlock"></pre>
+    </details>
+  </section>
+
+  <footer>Built from a brute-force TSP experiment · rendered as a live route search, not a static diagram</footer>
+</div>
+
+<script>
+(function(){
+  const INF = Infinity;
+  const cost = [
+    [INF, 10, 8, 9, 7],
+    [10, INF, 10, 5, 6],
+    [8, 10, INF, 8, 9],
+    [9, 5, 8, INF, 6],
+    [7, 6, 9, 6, INF]
+  ];
+  const n = 5;
+  const cities = ['A','B','C','D','E'];
+
+  // ---------------- Layout ----------------
+  const NS = "http://www.w3.org/2000/svg";
+  const cx = 310, cy = 220, R = 165;
+  const pos = cities.map((_, i) => {
+    const a = -Math.PI/2 + i * (2*Math.PI/n);
+    return [cx + R*Math.cos(a), cy + R*Math.sin(a)];
+  });
+
+  function el(tag, attrs){ const e = document.createElementNS(NS, tag); for(const k in attrs) e.setAttribute(k, attrs[k]); return e; }
+
+  const gridLayer = document.getElementById('gridLayer');
+  const bestPathLayer = document.getElementById('bestPathLayer');
+  const candPathLayer = document.getElementById('candPathLayer');
+  const cityLayer = document.getElementById('cityLayer');
+
+  for(let i=0;i<n;i++){
+    for(let j=i+1;j<n;j++){
+      gridLayer.appendChild(el('line', {class:'grid-edge', x1:pos[i][0], y1:pos[i][1], x2:pos[j][0], y2:pos[j][1]}));
+    }
+  }
+  cities.forEach((name, i) => {
+    const [x,y] = pos[i];
+    const g = el('g', {});
+    g.appendChild(el('circle', {class:'city-dot' + (i===0?' start':''), cx:x, cy:y, r:26}));
+    const label = el('text', {class:'city-label', x, y:y-1});
+    label.textContent = name;
+    g.appendChild(label);
+    const tag = el('text', {class:'city-tag', x, y:y+40});
+    tag.textContent = i===0 ? 'HOME BASE' : `STOP ${i}`;
+    g.appendChild(tag);
+    cityLayer.appendChild(g);
+  });
+
+  function pointAt(city, shrink){
+    return pos[city];
+  }
+  function shrinkLine(p1, p2, r){
+    const dx=p2[0]-p1[0], dy=p2[1]-p1[1];
+    const len=Math.sqrt(dx*dx+dy*dy);
+    const ux=dx/len, uy=dy/len;
+    return [ p1[0]+ux*r, p1[1]+uy*r, p2[0]-ux*(r+8), p2[1]-uy*(r+8) ];
+  }
+
+  function drawTour(layer, path, cls, marker, showLabels){
+    layer.innerHTML = '';
+    for(let i=0;i<path.length-1;i++){
+      const [x1,y1,x2,y2] = shrinkLine(pos[path[i]], pos[path[i+1]], 26);
+      const line = el('line', {class:cls, x1,y1,x2,y2, 'marker-end':`url(#${marker})`});
+      layer.appendChild(line);
+      if(showLabels){
+        const mx=(x1+x2)/2, my=(y1+y2)/2;
+        const lab = el('text', {class:'edge-label ' + (cls==='best-path'?'gold':'coral'), x:mx, y:my-6});
+        lab.textContent = cost[path[i]][path[i+1]];
+        layer.appendChild(lab);
+      }
+    }
+  }
+
+  // ---------------- Generate all tours (lexicographic, matches itertools.permutations) ----------------
+  function permute(remaining, current, out){
+    if(remaining.length === 0){ out.push(current.slice()); return; }
+    for(let i=0;i<remaining.length;i++){
+      current.push(remaining[i]);
+      permute(remaining.slice(0,i).concat(remaining.slice(i+1)), current, out);
+      current.pop();
+    }
+  }
+  const perms = [];
+  permute([1,2,3,4], [], perms);
+
+  let bestCost = Infinity, bestPath = null;
+  const frames = [];
+  frames.push({type:'init', log:'Begin brute-force search over all 24 possible tours starting and ending at A.'});
+
+  perms.forEach((perm, i) => {
+    const path = [0, ...perm, 0];
+    let c = 0;
+    for(let k=0;k<n;k++) c += cost[path[k]][path[k+1]];
+    const isNewBest = c < bestCost;
+    if(isNewBest){ bestCost = c; bestPath = path.slice(); }
+    frames.push({
+      type: isNewBest ? 'newBest' : 'test',
+      index: i+1, path, cost: c,
+      bestCost, bestPath: bestPath.slice(),
+      log: `Tour ${i+1}/24: ${path.map(p=>cities[p]).join(' → ')} — cost ${c}` + (isNewBest ? ' — new record.' : '.')
+    });
+  });
+
+  frames.push({type:'done', bestCost, bestPath: bestPath.slice(), log:`Search complete. Optimal tour cost = ${bestCost}.`});
+
+  // index of the frame where the FINAL optimal cost was first discovered
+  const finalCost = frames[frames.length-1].bestCost;
+  let discoveryIndex = frames.findIndex(f => f.bestCost === finalCost);
+
+  // ---------------- Player ----------------
+  let idx = 0, playing = false, timer = null;
+
+  const stepCounter = document.getElementById('stepCounter');
+  const bdTourNo = document.getElementById('bdTourNo');
+  const bdRoute = document.getElementById('bdRoute');
+  const bdCost = document.getElementById('bdCost');
+  const bdRecord = document.getElementById('bdRecord');
+  const newRecordFlag = document.getElementById('newRecordFlag');
+  const feedEl = document.getElementById('feed');
+  const logCount = document.getElementById('logCount');
+  const playBtn = document.getElementById('playBtn');
+  const prevBtn = document.getElementById('prevBtn');
+  const nextBtn = document.getElementById('nextBtn');
+  const resetBtn = document.getElementById('resetBtn');
+  const jumpBtn = document.getElementById('jumpBtn');
+  const speedInput = document.getElementById('speed');
+  const resultsPlaceholder = document.getElementById('resultsPlaceholder');
+  const optimalWrap = document.getElementById('optimalWrap');
+  const optRoute = document.getElementById('optRoute');
+  const optCost = document.getElementById('optCost');
+  const verifyList = document.getElementById('verifyList');
+
+  function renderFeed(upTo){
+    feedEl.innerHTML = '';
+    for(let i=1;i<=upTo;i++){
+      const f = frames[i];
+      if(f.type === 'init' || f.type === 'done') continue;
+      const row = document.createElement('div');
+      row.className = 'feed-entry' + (f.type==='newBest' ? ' record' : '') + (i===upTo ? ' latest' : '');
+      const left = document.createElement('span');
+      left.textContent = `#${f.index} ${f.path.map(p=>cities[p]).join('→')}`;
+      const right = document.createElement('span');
+      right.textContent = f.cost + (f.type==='newBest' ? ' ★' : '');
+      row.appendChild(left); row.appendChild(right);
+      feedEl.appendChild(row);
+    }
+    feedEl.scrollTop = feedEl.scrollHeight;
+  }
+
+  function renderResults(){
+    const isDone = frames[idx].type === 'done';
+    if(!isDone){ resultsPlaceholder.style.display='block'; optimalWrap.classList.remove('show'); return; }
+    resultsPlaceholder.style.display = 'none';
+    const f = frames[idx];
+    optRoute.textContent = f.bestPath.map(p=>cities[p]).join(' → ');
+    optCost.textContent = `Minimum cost: ${f.bestCost}`;
+    verifyList.innerHTML = '';
+    for(let i=0;i<f.bestPath.length-1;i++){
+      const u=f.bestPath[i], v=f.bestPath[i+1];
+      const row = document.createElement('div');
+      row.className = 'verify-row';
+      row.innerHTML = `<span>${cities[u]} → ${cities[v]}</span><span>${cost[u][v]}</span>`;
+      verifyList.appendChild(row);
+    }
+    const totalRow = document.createElement('div');
+    totalRow.className = 'verify-row';
+    totalRow.innerHTML = `<span>Total</span><span>${f.bestCost}</span>`;
+    verifyList.appendChild(totalRow);
+    optimalWrap.classList.add('show');
+  }
+
+  function renderFrame(){
+    const f = frames[idx];
+
+    if(f.type === 'init'){
+      candPathLayer.innerHTML = '';
+      bestPathLayer.innerHTML = '';
+      bdTourNo.textContent = '– / 24';
+      bdRoute.textContent = '—';
+      bdCost.textContent = '—';
+      bdRecord.textContent = '—';
+      newRecordFlag.classList.remove('show');
+    } else {
+      const path = f.path || f.bestPath;
+      if(f.type !== 'done'){
+        drawTour(candPathLayer, f.path, 'cand-path', 'arrowCoral', true);
+      } else {
+        candPathLayer.innerHTML = '';
+      }
+      drawTour(bestPathLayer, f.bestPath, 'best-path', 'arrowGold', f.type === 'done');
+
+      bdTourNo.textContent = (f.index || 24) + ' / 24';
+      bdRoute.textContent = (f.path || f.bestPath).map(p=>cities[p]).join(' → ');
+      bdCost.textContent = (f.cost !== undefined ? f.cost : f.bestCost);
+      bdRecord.textContent = f.bestCost;
+      newRecordFlag.classList.toggle('show', f.type === 'newBest');
+    }
+
+    renderFeed(idx);
+    renderResults();
+
+    logCount.textContent = `${Math.min(idx,24)} / 24`;
+    stepCounter.textContent = `Step ${idx} / ${frames.length-1}`;
+    prevBtn.disabled = idx === 0;
+    nextBtn.disabled = idx === frames.length-1;
+    jumpBtn.disabled = idx >= discoveryIndex;
+
+    if(idx === frames.length-1){
+      stopPlaying();
+      playBtn.textContent = 'Replay';
+    } else {
+      playBtn.textContent = playing ? 'Pause' : 'Run';
+    }
+  }
+
+  function goTo(i){ idx = Math.max(0, Math.min(frames.length-1, i)); renderFrame(); }
+  function speedMs(){ const v = +speedInput.value; return {1:1500,2:1000,3:700,4:420,5:220}[v]; }
+
+  function startPlaying(){ if(idx===frames.length-1) idx=0; playing=true; playBtn.textContent='Pause'; tick(); }
+  function tick(){
+    clearTimeout(timer);
+    timer = setTimeout(() => {
+      if(!playing) return;
+      if(idx < frames.length-1){ idx++; renderFrame(); if(idx<frames.length-1) tick(); }
+      else stopPlaying();
+    }, speedMs());
+  }
+  function stopPlaying(){ playing=false; clearTimeout(timer); if(idx<frames.length-1) playBtn.textContent='Run'; }
+
+  playBtn.addEventListener('click', () => { if(playing){ stopPlaying(); playBtn.textContent='Run'; } else startPlaying(); });
+  nextBtn.addEventListener('click', () => { stopPlaying(); goTo(idx+1); });
+  prevBtn.addEventListener('click', () => { stopPlaying(); goTo(idx-1); });
+  resetBtn.addEventListener('click', () => { stopPlaying(); goTo(0); });
+  jumpBtn.addEventListener('click', () => { stopPlaying(); goTo(discoveryIndex); });
+
+  // ---------------- Cost matrix table ----------------
+  const table = document.getElementById('matrixTable');
+  let thead = '<thead><tr><th></th>' + cities.map(c=>`<th>${c}</th>`).join('') + '</tr></thead>';
+  let tbody = '<tbody>' + cost.map((row,i) => {
+    const cells = row.map(v => `<td>${v===INF?'INF':v}</td>`).join('');
+    return `<tr><th>${cities[i]}</th>${cells}</tr>`;
+  }).join('') + '</tbody>';
+  table.innerHTML = thead + tbody;
+
+  document.getElementById('codeBlock').textContent = `def tsp_brute_force(cost, n):
+    cities = list(range(1, n))
+    best_cost = INF
+    best_path = None
+
+    for perm in permutations(cities):
+        path = [0] + list(perm) + [0]
+        c = sum(cost[path[i]][path[i + 1]] for i in range(n))
+        if c < best_cost:
+            best_cost = c
+            best_path = path
+
+    return best_path, best_cost
+
+cost = [
+    [INF, 10, 8, 9, 7],
+    [10, INF, 10, 5, 6],
+    [8, 10, INF, 8, 9],
+    [9, 5, 8, INF, 6],
+    [7, 6, 9, 6, INF]
+]
+n = 5
+cities = ['A', 'B', 'C', 'D', 'E']
+best_path, best_cost = tsp_brute_force(cost, n)`;
+
+  renderFrame();
+})();
+</script>
+</body>
+</html>

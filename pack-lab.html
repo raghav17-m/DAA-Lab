@@ -1,0 +1,575 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Pack Lab — First Fit vs First Fit Decreasing vs Best Fit Decreasing</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@400;500;600;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>
+  :root{
+    --bg:#0b0d10; --panel:#121519; --panel-2:#171b21; --border:#242a34; --border-soft:#1b1f27;
+    --text:#eef1f5; --muted:#8a92a3; --muted-2:#4d5566;
+    --ff:#5b8def; --ffd:#b98cf0; --bfd:#38d9c4; --gold:#f2b84c; --danger:#ff6b6b;
+    --radius:10px;
+  }
+  *{ box-sizing:border-box; }
+  html{ scroll-behavior:smooth; }
+  body{
+    margin:0;
+    background:
+      radial-gradient(1100px 550px at 12% -10%, #141924 0%, transparent 60%),
+      radial-gradient(900px 500px at 100% 0%, #121821 0%, transparent 55%),
+      var(--bg);
+    color:var(--text); font-family:'Inter', sans-serif; line-height:1.5;
+  }
+  h1,h2,h3{ font-family:'Space Grotesk', sans-serif; margin:0; }
+  .mono{ font-family:'JetBrains Mono', monospace; }
+  a{ color:inherit; }
+  .wrap{ max-width:1080px; margin:0 auto; padding:0 28px; }
+
+  nav{ position:sticky; top:0; z-index:50; background:rgba(11,13,16,0.85); backdrop-filter:blur(10px); border-bottom:1px solid var(--border-soft); }
+  nav .wrap{ display:flex; align-items:center; justify-content:space-between; padding:14px 28px; }
+  .brand{ display:flex; align-items:center; gap:10px; font-weight:600; font-size:15px; }
+  .brand-mark{ width:20px; height:16px; display:flex; align-items:flex-end; gap:2px; }
+  .brand-mark span{ width:5px; border-radius:1px; }
+  .brand-mark span:nth-child(1){ background:var(--ff); height:8px; }
+  .brand-mark span:nth-child(2){ background:var(--ffd); height:16px; }
+  .brand-mark span:nth-child(3){ background:var(--bfd); height:12px; }
+  nav ul{ list-style:none; display:flex; gap:26px; margin:0; padding:0; font-size:13.5px; color:var(--muted); }
+  nav ul a{ text-decoration:none; transition:color .15s; }
+  nav ul a:hover{ color:var(--text); }
+
+  header.hero{ padding:76px 0 40px; }
+  .eyebrow{ display:inline-flex; align-items:center; gap:8px; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--muted); border:1px solid var(--border); padding:5px 10px; border-radius:100px; margin-bottom:22px; }
+  .eyebrow::before{ content:''; width:6px; height:6px; border-radius:50%; background:var(--bfd); box-shadow:0 0 8px var(--bfd); }
+  h1.title{ font-size:50px; font-weight:700; letter-spacing:-0.02em; line-height:1.06; max-width:760px; }
+  h1.title .hl{ color:var(--bfd); }
+  .subtitle{ margin-top:18px; max-width:600px; color:var(--muted); font-size:16.5px; }
+
+  .panel{ background:var(--panel); border:1px solid var(--border); border-radius:var(--radius); }
+  .hero-grid{ margin-top:42px; display:grid; grid-template-columns:1.2fr 1fr; gap:16px; }
+  @media (max-width:820px){ .hero-grid{ grid-template-columns:1fr; } }
+  .hero-panel{ padding:20px; }
+  .hero-panel-label{ display:flex; justify-content:space-between; align-items:baseline; margin-bottom:16px; font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted-2); text-transform:uppercase; letter-spacing:0.08em; }
+  .hero-panel-label .live{ color:var(--bfd); }
+  #hero-bins{ display:flex; gap:10px; align-items:flex-end; min-height:170px; flex-wrap:wrap; }
+  .hero-caption{ padding:22px; display:flex; flex-direction:column; justify-content:center; gap:10px; }
+  .hero-caption b{ color:var(--bfd); }
+
+  section{ padding:64px 0; border-top:1px solid var(--border-soft); }
+  .section-head{ margin-bottom:30px; display:flex; justify-content:space-between; align-items:flex-end; gap:20px; flex-wrap:wrap; }
+  .section-kicker{ font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--muted-2); text-transform:uppercase; letter-spacing:0.1em; margin-bottom:10px; }
+  .section-title{ font-size:29px; font-weight:600; letter-spacing:-0.01em; }
+  .section-desc{ color:var(--muted); margin-top:10px; max-width:620px; font-size:15px; }
+
+  /* ---------- Bin visuals (shared) ---------- */
+  .bin-row{ display:flex; gap:12px; align-items:flex-end; flex-wrap:wrap; }
+  .bin-col-wrap{ display:flex; flex-direction:column; align-items:center; gap:6px; }
+  .bin-col{
+    width:58px; height:190px; border:1.5px solid var(--border); border-radius:6px;
+    background:var(--panel-2); display:flex; flex-direction:column-reverse; overflow:hidden;
+    transition:border-color .2s, box-shadow .2s;
+  }
+  .bin-col.current{ border-color:var(--bfd); box-shadow:0 0 12px rgba(56,217,196,0.35); }
+  .bin-col.small{ width:44px; height:110px; }
+  .bin-seg{
+    width:100%; display:flex; align-items:center; justify-content:center;
+    font-size:9.5px; font-family:'JetBrains Mono',monospace; color:#08110f; font-weight:600;
+    border-top:1px solid rgba(0,0,0,0.28); flex-shrink:0;
+  }
+  .bin-label{ font-family:'JetBrains Mono',monospace; font-size:11px; color:var(--muted-2); }
+  .bin-new-tag{ font-size:9px; color:var(--gold); font-family:'JetBrains Mono',monospace; }
+
+  /* ---------- Explorer ---------- */
+  .explorer-grid{ display:grid; grid-template-columns:1.4fr 1fr; gap:16px; }
+  @media (max-width:900px){ .explorer-grid{ grid-template-columns:1fr; } }
+  .bins-panel{ padding:20px; }
+  .algo-tabs{ display:flex; gap:8px; margin-bottom:16px; flex-wrap:wrap; }
+  .algo-tab{ border:1px solid var(--border); background:var(--panel-2); color:var(--muted); padding:8px 14px; border-radius:8px; font-size:13px; cursor:pointer; display:flex; align-items:center; gap:7px; transition:all .15s; }
+  .algo-tab .dot{ width:8px; height:8px; border-radius:50%; }
+  .algo-tab[data-algo=ff] .dot{ background:var(--ff); }
+  .algo-tab[data-algo=ffd] .dot{ background:var(--ffd); }
+  .algo-tab[data-algo=bfd] .dot{ background:var(--bfd); }
+  .algo-tab.active{ color:var(--text); border-color:var(--muted-2); background:var(--panel); }
+  .bins-scroll{ overflow-x:auto; padding-bottom:8px; min-height:230px; }
+
+  .side-panel{ padding:20px; display:flex; flex-direction:column; gap:16px; }
+  .viz-stats{ display:flex; gap:22px; flex-wrap:wrap; font-family:'JetBrains Mono',monospace; }
+  .viz-stats .stat b{ display:block; font-size:22px; color:var(--text); font-family:'Space Grotesk',sans-serif; }
+  .viz-stats .stat span{ color:var(--muted-2); font-size:11px; text-transform:uppercase; letter-spacing:0.06em; }
+  .current-item-chip{ display:flex; align-items:center; gap:10px; padding:12px 14px; border-radius:8px; background:var(--panel-2); border:1px solid var(--border-soft); }
+  .current-item-chip .val{ font-family:'JetBrains Mono',monospace; font-size:18px; font-weight:700; }
+  .current-item-chip .reason{ font-size:12.5px; color:var(--muted); }
+  .viz-controls{ display:flex; align-items:center; gap:10px; flex-wrap:wrap; }
+  .btn{ border:1px solid var(--border); background:var(--panel-2); color:var(--text); padding:9px 15px; border-radius:8px; font-size:13px; cursor:pointer; font-family:'Inter',sans-serif; transition:border-color .15s, background .15s; display:inline-flex; align-items:center; gap:6px; }
+  .btn:hover{ border-color:var(--muted-2); }
+  .btn.primary{ background:var(--bfd); color:#052421; border-color:var(--bfd); font-weight:600; }
+  .btn.primary:hover{ background:#5fe6d4; }
+  .speed-row{ display:flex; align-items:center; gap:8px; color:var(--muted); font-size:12.5px; margin-left:auto; }
+  .speed-row input[type=range]{ width:100px; accent-color:var(--bfd); }
+  .items-line{ font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--muted-2); border-top:1px solid var(--border-soft); padding-top:14px; word-break:break-word; }
+
+  /* ---------- Race ---------- */
+  .race-cols{ display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+  @media (max-width:900px){ .race-cols{ grid-template-columns:1fr; } }
+  .race-card{ padding:18px; }
+  .race-card-head{ display:flex; align-items:center; justify-content:space-between; margin-bottom:12px; }
+  .race-card-head .name{ display:flex; align-items:center; gap:8px; font-weight:600; font-size:14.5px; }
+  .race-card-head .dot{ width:9px; height:9px; border-radius:50%; }
+  .race-badge{ font-family:'JetBrains Mono',monospace; font-size:12px; padding:3px 8px; border-radius:100px; background:var(--panel-2); border:1px solid var(--border-soft); color:var(--muted); }
+  .race-badge.optimal{ color:var(--gold); border-color:var(--gold); }
+  .race-metric-row{ display:flex; justify-content:space-between; font-family:'JetBrains Mono',monospace; font-size:12.5px; color:var(--muted); margin-top:12px; border-top:1px solid var(--border-soft); padding-top:10px; }
+  .race-metric-row b{ color:var(--text); }
+  .race-note{ grid-column:1 / -1; padding:14px 16px; font-size:13px; color:var(--muted); }
+  .race-note b{ color:var(--gold); }
+
+  /* ---------- Benchmark ---------- */
+  .bench-header{ display:flex; align-items:center; justify-content:space-between; gap:16px; flex-wrap:wrap; padding:20px; border-bottom:1px solid var(--border-soft); }
+  .bench-header p{ margin:0; color:var(--muted); font-size:13.5px; max-width:460px; }
+  .bench-body{ padding:22px 20px; }
+  .bench-group{ margin-bottom:22px; }
+  .bench-group:last-child{ margin-bottom:0; }
+  .bench-group-label{ font-family:'JetBrains Mono',monospace; font-size:13px; color:var(--text); margin-bottom:10px; display:flex; justify-content:space-between; flex-wrap:wrap; gap:6px; }
+  .bench-group-label .n{ color:var(--gold); }
+  .bench-bars{ display:flex; flex-direction:column; gap:6px; }
+  .bench-bar-row{ display:grid; grid-template-columns:130px 1fr 90px; align-items:center; gap:10px; }
+  .bench-bar-row .lbl{ font-size:11.5px; color:var(--muted); font-family:'JetBrains Mono',monospace; }
+  .bench-bar-bg{ background:var(--panel-2); border-radius:5px; height:10px; overflow:hidden; position:relative; }
+  .bench-bar{ height:100%; border-radius:5px; width:0%; transition:width .8s cubic-bezier(.16,1,.3,1); }
+  .bench-bar-row .val{ font-size:11.5px; color:var(--muted); font-family:'JetBrains Mono',monospace; text-align:right; }
+  .bench-empty{ padding:40px 20px; text-align:center; color:var(--muted); font-size:14px; }
+
+  /* ---------- How it works ---------- */
+  .how-grid{ display:grid; grid-template-columns:repeat(3,1fr); gap:16px; }
+  @media (max-width:820px){ .how-grid{ grid-template-columns:1fr; } }
+  .how-card{ padding:22px; border-radius:var(--radius); border:1px solid var(--border); background:var(--panel); }
+  .how-card .tophl{ width:32px; height:4px; border-radius:3px; margin-bottom:16px; }
+  .how-card h3{ font-size:17px; margin-bottom:8px; }
+  .how-card p{ color:var(--muted); font-size:14px; margin:0; }
+  .how-card .complexity{ margin-top:14px; font-family:'JetBrains Mono',monospace; font-size:12px; color:var(--muted-2); border-top:1px solid var(--border-soft); padding-top:12px; }
+
+  footer{ padding:36px 0 60px; color:var(--muted-2); font-size:12.5px; text-align:center; }
+</style>
+</head>
+<body>
+
+<nav>
+  <div class="wrap">
+    <div class="brand"><div class="brand-mark"><span></span><span></span><span></span></div>Pack Lab</div>
+    <ul>
+      <li><a href="#explorer">Explorer</a></li>
+      <li><a href="#race">Race</a></li>
+      <li><a href="#benchmark">Benchmark</a></li>
+      <li><a href="#how">How it works</a></li>
+    </ul>
+  </div>
+</nav>
+
+<header class="hero">
+  <div class="wrap">
+    <div class="eyebrow">three greedy strategies, one goal: fewest bins</div>
+    <h1 class="title">Watch items <span class="hl">stack</span> into the smallest set of bins.</h1>
+    <p class="subtitle">Bin packing asks a deceptively simple question: given items of different sizes and bins of fixed capacity, how few bins can you use? First Fit, First Fit Decreasing, and Best Fit Decreasing all guess — this lab shows how each one guesses differently, and how close each gets to the true minimum.</p>
+
+    <div class="hero-grid">
+      <div class="panel hero-panel">
+        <div class="hero-panel-label"><span>live pack · best fit decreasing</span><span class="live" id="hero-status">0 / 10 items</span></div>
+        <div id="hero-bins"></div>
+      </div>
+      <div class="panel hero-caption">
+        <span class="mono" style="color:var(--muted-2); font-size:11px; text-transform:uppercase; letter-spacing:0.08em;">the reference item list</span>
+        <p style="margin:0; color:var(--muted); font-size:14.5px;">This is the exact list from the original script — ten items between 0.1 and 0.9, packed into bins of capacity <b>1.0</b>.</p>
+        <p style="margin:0; color:var(--muted); font-size:14.5px;">Scroll down to place them yourself, one at a time, with any of the three strategies.</p>
+      </div>
+    </div>
+  </div>
+</header>
+
+<section id="explorer">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">01 — Explorer</div>
+        <h2 class="section-title">Place items one at a time</h2>
+        <p class="section-desc">Step through First Fit, First Fit Decreasing, or Best Fit Decreasing. Watch which bin each item lands in — and read why.</p>
+      </div>
+      <button class="btn" id="btn-randomize">🎲 New random items</button>
+    </div>
+
+    <div class="explorer-grid">
+      <div class="panel bins-panel">
+        <div class="algo-tabs">
+          <button class="algo-tab active" data-algo="ff"><span class="dot"></span>First Fit</button>
+          <button class="algo-tab" data-algo="ffd"><span class="dot"></span>First Fit Decreasing</button>
+          <button class="algo-tab" data-algo="bfd"><span class="dot"></span>Best Fit Decreasing</button>
+        </div>
+        <div class="bins-scroll"><div class="bin-row" id="explorer-bins"></div></div>
+      </div>
+
+      <div class="panel side-panel">
+        <div class="viz-stats">
+          <div class="stat"><b id="stat-bins">0</b><span>Bins used</span></div>
+          <div class="stat"><b id="stat-lb">0</b><span>Lower bound</span></div>
+          <div class="stat"><b id="stat-step">0 / 0</b><span>Item</span></div>
+        </div>
+        <div class="current-item-chip">
+          <div class="val mono" id="chip-value">—</div>
+          <div class="reason" id="chip-reason">Press play or step to begin.</div>
+        </div>
+        <div class="viz-controls">
+          <button class="btn primary" id="btn-play">▶ Play</button>
+          <button class="btn" id="btn-step">Step →</button>
+          <button class="btn" id="btn-reset">↺ Reset</button>
+          <div class="speed-row">Speed<input type="range" id="speed" min="1" max="10" value="6"></div>
+        </div>
+        <div class="items-line" id="items-line"></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="race">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">02 — Race</div>
+        <h2 class="section-title">Same items, three different packings</h2>
+        <p class="section-desc">All three strategies run to completion on the current item list from the Explorer above, and get checked against the theoretical lower bound on bins needed.</p>
+      </div>
+    </div>
+    <div class="race-cols" id="race-cols"></div>
+  </div>
+</section>
+
+<section id="benchmark">
+  <div class="wrap">
+    <div class="section-head">
+      <div>
+        <div class="section-kicker">03 — Benchmark</div>
+        <h2 class="section-title">Scaling from 20 items to 800</h2>
+        <p class="section-desc">Generates random item lists of increasing size and compares how many bins each strategy uses against the lower bound — the gap is a strategy's real-world cost.</p>
+      </div>
+    </div>
+    <div class="panel">
+      <div class="bench-header">
+        <p>Fresh random items every run (uniform between 0.05 and 0.95), so exact counts shift slightly — the gap to the lower bound is what to watch.</p>
+        <button class="btn primary" id="btn-run-bench">Run benchmark</button>
+      </div>
+      <div class="bench-body" id="bench-body">
+        <div class="bench-empty">Click "Run benchmark" to generate item lists from 20 to 800 items and pack each one three ways.</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="how">
+  <div class="wrap">
+    <div class="section-head">
+      <div><div class="section-kicker">04 — How it works</div><h2 class="section-title">The core trick behind each one</h2></div>
+    </div>
+    <div class="how-grid">
+      <div class="how-card">
+        <div class="tophl" style="background:var(--ff);"></div>
+        <h3>First Fit</h3>
+        <p>Walks the bins in the order they were opened and drops the item into the first one with enough room. No sorting, no lookahead — whatever fits first, wins.</p>
+        <div class="complexity">O(n²) naive scan, O(n log n) with better structures</div>
+      </div>
+      <div class="how-card">
+        <div class="tophl" style="background:var(--ffd);"></div>
+        <h3>First Fit Decreasing</h3>
+        <p>Same rule as First Fit, but the items are sorted largest-first beforehand. Placing big items early — while there's still plenty of open space — tends to leave smaller items to fill in the gaps.</p>
+        <div class="complexity">worst case ≤ 11/9 × optimal + 1 bin</div>
+      </div>
+      <div class="how-card">
+        <div class="tophl" style="background:var(--bfd);"></div>
+        <h3>Best Fit Decreasing</h3>
+        <p>Also sorts largest-first, but instead of the first bin that fits, it checks every open bin and chooses the one that will be left with the least leftover space — the tightest possible squeeze.</p>
+        <div class="complexity">usually the closest to optimal of the three</div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<footer>Pack Lab — a small interactive companion to a bin-packing experiment. Everything runs locally in your browser.</footer>
+
+<script>
+const BIN_SCALE = 190; // px representing capacity 1.0
+const BIN_SCALE_SMALL = 110;
+
+/* ============ Core algorithms (mirroring the Python) ============ */
+
+function firstFit(items, capacity, collectTrace){
+  let bins=[], contents=[];
+  const trace=[];
+  items.forEach((item, idx)=>{
+    let placed=false, chosen=-1;
+    for(let i=0;i<bins.length;i++){
+      if(bins[i] >= item - 1e-9){ bins[i]-=item; contents[i].push(item); placed=true; chosen=i; break; }
+    }
+    let reason;
+    if(!placed){
+      bins.push(capacity-item); contents.push([item]); chosen=bins.length-1;
+      reason = `No open bin has room for ${item.toFixed(2)} → opened new Bin ${chosen+1}`;
+    } else {
+      reason = `First bin with enough room is Bin ${chosen+1} → placed`;
+    }
+    if(collectTrace) trace.push({itemIndex:idx, item, chosenBin:chosen, newBin:!placed, binsSnapshot:bins.slice(), contentsSnapshot:contents.map(c=>c.slice()), reason});
+  });
+  return {bins, contents, trace};
+}
+
+function firstFitDecreasing(items, capacity, collectTrace){
+  return firstFit(items.slice().sort((a,b)=>b-a), capacity, collectTrace);
+}
+
+function bestFitDecreasing(items, capacity, collectTrace){
+  const sorted = items.slice().sort((a,b)=>b-a);
+  let bins=[], contents=[];
+  const trace=[];
+  sorted.forEach((item, idx)=>{
+    let bestIdx=-1, bestSpace=Infinity;
+    for(let i=0;i<bins.length;i++){
+      if(bins[i] >= item - 1e-9 && bins[i]-item < bestSpace){ bestSpace=bins[i]-item; bestIdx=i; }
+    }
+    let chosen, reason;
+    if(bestIdx>=0){
+      bins[bestIdx]-=item; contents[bestIdx].push(item); chosen=bestIdx;
+      reason = `Tightest fit is Bin ${chosen+1} (leaves ${bestSpace.toFixed(2)} free) → placed`;
+    } else {
+      bins.push(capacity-item); contents.push([item]); chosen=bins.length-1;
+      reason = `No bin fits ${item.toFixed(2)} → opened new Bin ${chosen+1}`;
+    }
+    if(collectTrace) trace.push({itemIndex:idx, item, chosenBin:chosen, newBin:bestIdx<0, binsSnapshot:bins.slice(), contentsSnapshot:contents.map(c=>c.slice()), reason});
+  });
+  return {bins, contents, trace};
+}
+
+const ALGOS = {
+  ff:{ fn:(items,cap,tr)=>firstFit(items,cap,tr), color:'var(--ff)', label:'First Fit' },
+  ffd:{ fn:(items,cap,tr)=>firstFitDecreasing(items,cap,tr), color:'var(--ffd)', label:'First Fit Decreasing' },
+  bfd:{ fn:(items,cap,tr)=>bestFitDecreasing(items,cap,tr), color:'var(--bfd)', label:'Best Fit Decreasing' },
+};
+
+function lowerBound(items, capacity){
+  const sum = items.reduce((a,b)=>a+b,0);
+  return Math.ceil((sum/capacity) - 1e-9);
+}
+
+/* ============ Bin rendering helpers ============ */
+function renderBinColumn(contents, remaining, color, scale, isCurrent){
+  const wrap = document.createElement('div');
+  wrap.className = 'bin-col-wrap';
+  const col = document.createElement('div');
+  col.className = 'bin-col' + (scale===BIN_SCALE_SMALL ? ' small' : '') + (isCurrent ? ' current' : '');
+  contents.forEach((v,i)=>{
+    const seg = document.createElement('div');
+    seg.className = 'bin-seg';
+    seg.style.height = Math.max(6, v*scale) + 'px';
+    const lighten = i % 2 === 0 ? 1 : 0.72;
+    seg.style.background = color;
+    seg.style.filter = `brightness(${lighten})`;
+    if(scale !== BIN_SCALE_SMALL) seg.textContent = v.toFixed(1);
+    col.appendChild(seg);
+  });
+  wrap.appendChild(col);
+  return wrap;
+}
+
+/* ============ Hero ambient loop (fixed reference items, BFD) ============ */
+(function heroLoop(){
+  const REF_ITEMS = [0.5,0.7,0.3,0.9,0.2,0.6,0.8,0.4,0.1,0.5];
+  const container = document.getElementById('hero-bins');
+  const status = document.getElementById('hero-status');
+  const result = bestFitDecreasing(REF_ITEMS, 1.0, true);
+  let frame = -1;
+
+  function render(){
+    frame++;
+    if(frame >= result.trace.length) frame = 0;
+    const step = result.trace[frame];
+    status.textContent = `${frame+1} / ${REF_ITEMS.length} items`;
+    container.innerHTML = '';
+    step.contentsSnapshot.forEach((c,i)=>{
+      container.appendChild(renderBinColumn(c, step.binsSnapshot[i], 'var(--bfd)', BIN_SCALE, i===step.chosenBin));
+    });
+  }
+  render();
+  setInterval(render, 750);
+})();
+
+/* ============ Explorer state ============ */
+let currentItems = [0.5,0.7,0.3,0.9,0.2,0.6,0.8,0.4,0.1,0.5];
+const CAPACITY = 1.0;
+
+let expAlgo = 'ff';
+let expResult = null;
+let expFrame = -1;
+let expTimer = null;
+
+const explorerBins = document.getElementById('explorer-bins');
+const statBins = document.getElementById('stat-bins');
+const statLb = document.getElementById('stat-lb');
+const statStep = document.getElementById('stat-step');
+const chipValue = document.getElementById('chip-value');
+const chipReason = document.getElementById('chip-reason');
+const itemsLine = document.getElementById('items-line');
+const btnPlay = document.getElementById('btn-play');
+const btnStep = document.getElementById('btn-step');
+const btnReset = document.getElementById('btn-reset');
+const speedSlider = document.getElementById('speed');
+const btnRandomize = document.getElementById('btn-randomize');
+
+function renderExplorerFrame(){
+  const trace = expResult.trace;
+  explorerBins.innerHTML = '';
+  const color = ALGOS[expAlgo].color;
+  if(expFrame >= 0){
+    const step = trace[expFrame];
+    step.contentsSnapshot.forEach((c,i)=>{
+      explorerBins.appendChild(renderBinColumn(c, step.binsSnapshot[i], color, BIN_SCALE, i===step.chosenBin));
+    });
+    statBins.textContent = step.binsSnapshot.length;
+    statStep.textContent = `${expFrame+1} / ${trace.length}`;
+    chipValue.textContent = step.item.toFixed(2);
+    chipReason.textContent = step.reason;
+  } else {
+    statBins.textContent = 0;
+    statStep.textContent = `0 / ${trace.length}`;
+    chipValue.textContent = '—';
+    chipReason.textContent = 'Press play or step to begin.';
+  }
+  statLb.textContent = lowerBound(currentItems, CAPACITY);
+  if(expFrame >= trace.length-1){ stopExplorer(); btnPlay.textContent = '↺ Replay'; }
+}
+
+function resetExplorer(){
+  stopExplorer();
+  expResult = ALGOS[expAlgo].fn(currentItems, CAPACITY, true);
+  expFrame = -1;
+  itemsLine.textContent = 'Items: [' + currentItems.map(v=>v.toFixed(2)).join(', ') + ']  ·  capacity ' + CAPACITY.toFixed(1);
+  renderExplorerFrame();
+  btnPlay.textContent = '▶ Play';
+}
+
+function stepExplorer(){
+  if(expFrame >= expResult.trace.length-1) return false;
+  expFrame++; renderExplorerFrame(); return true;
+}
+function stopExplorer(){ if(expTimer){ clearInterval(expTimer); expTimer=null; } btnPlay.textContent='▶ Play'; }
+function startExplorer(){
+  if(expFrame >= expResult.trace.length-1) expFrame=-1;
+  btnPlay.textContent = '⏸ Pause';
+  const speed = 11 - Number(speedSlider.value);
+  expTimer = setInterval(()=>{ if(!stepExplorer()) stopExplorer(); }, speed*220);
+}
+
+btnPlay.addEventListener('click', ()=>{ if(expTimer) stopExplorer(); else startExplorer(); });
+btnStep.addEventListener('click', ()=>{ stopExplorer(); stepExplorer(); });
+btnReset.addEventListener('click', resetExplorer);
+speedSlider.addEventListener('input', ()=>{ if(expTimer){ stopExplorer(); startExplorer(); } });
+
+document.querySelectorAll('.algo-tab').forEach(tab=>{
+  tab.addEventListener('click', ()=>{
+    document.querySelectorAll('.algo-tab').forEach(t=>t.classList.remove('active'));
+    tab.classList.add('active');
+    expAlgo = tab.dataset.algo;
+    resetExplorer();
+  });
+});
+
+btnRandomize.addEventListener('click', ()=>{
+  const n = 8 + Math.floor(Math.random()*7);
+  currentItems = Array.from({length:n}, ()=> Math.round((0.05 + Math.random()*0.9)*100)/100 );
+  resetExplorer();
+  renderRace();
+});
+
+/* ============ Race ============ */
+const raceCols = document.getElementById('race-cols');
+
+function renderRace(){
+  raceCols.innerHTML = '';
+  const lb = lowerBound(currentItems, CAPACITY);
+  Object.keys(ALGOS).forEach(key=>{
+    const r = ALGOS[key].fn(currentItems, CAPACITY, false);
+    const binsUsed = r.bins.length;
+    const avgUtil = r.contents.reduce((a,c)=>a+c.reduce((x,y)=>x+y,0),0) / (binsUsed*CAPACITY) * 100;
+    const card = document.createElement('div');
+    card.className = 'panel race-card';
+    const binsHtml = document.createElement('div');
+    binsHtml.className = 'bin-row';
+    r.contents.forEach((c,i)=>{ binsHtml.appendChild(renderBinColumn(c, r.bins[i], ALGOS[key].color, BIN_SCALE_SMALL, false)); });
+    card.innerHTML = `
+      <div class="race-card-head">
+        <div class="name"><span class="dot" style="background:${ALGOS[key].color}"></span>${ALGOS[key].label}</div>
+        <span class="race-badge ${binsUsed===lb ? 'optimal' : ''}">${binsUsed===lb ? '★ optimal' : binsUsed+' bins'}</span>
+      </div>
+    `;
+    card.appendChild(binsHtml);
+    const metrics = document.createElement('div');
+    metrics.className = 'race-metric-row';
+    metrics.innerHTML = `<span>Bins used</span><b>${binsUsed}</b>`;
+    card.appendChild(metrics);
+    const metrics2 = document.createElement('div');
+    metrics2.className = 'race-metric-row';
+    metrics2.innerHTML = `<span>Avg utilization</span><b>${avgUtil.toFixed(1)}%</b>`;
+    card.appendChild(metrics2);
+    raceCols.appendChild(card);
+  });
+
+  const note = document.createElement('div');
+  note.className = 'panel race-note';
+  note.innerHTML = `<b>Lower bound: ${lb} bins.</b> No packing of this item list can use fewer bins than that — it's just total item volume divided by capacity, rounded up.`;
+  raceCols.appendChild(note);
+}
+
+/* ============ Benchmark ============ */
+const benchBody = document.getElementById('bench-body');
+const btnRunBench = document.getElementById('btn-run-bench');
+const BENCH_SIZES = [20,50,100,200,400,800];
+
+function runBenchmark(){
+  btnRunBench.disabled = true;
+  btnRunBench.textContent = 'Running…';
+  setTimeout(()=>{
+    benchBody.innerHTML = '';
+    BENCH_SIZES.forEach(size=>{
+      const items = Array.from({length:size}, ()=> Math.round((0.05+Math.random()*0.9)*100)/100 );
+      const lb = lowerBound(items, CAPACITY);
+      const results = {};
+      Object.keys(ALGOS).forEach(key=>{ results[key] = ALGOS[key].fn(items, CAPACITY, false).bins.length; });
+      const max = Math.max(...Object.values(results), lb, 1);
+
+      const group = document.createElement('div');
+      group.className = 'bench-group';
+      group.innerHTML = `
+        <div class="bench-group-label"><span>${size} items</span><span class="n">lower bound: ${lb} bins</span></div>
+        <div class="bench-bars">
+          ${Object.keys(ALGOS).map(key=>`
+            <div class="bench-bar-row">
+              <div class="lbl">${ALGOS[key].label}</div>
+              <div class="bench-bar-bg"><div class="bench-bar" data-w="${(results[key]/max*100)}" style="background:${ALGOS[key].color}"></div></div>
+              <div class="val">${results[key]} bins (+${results[key]-lb})</div>
+            </div>
+          `).join('')}
+        </div>
+      `;
+      benchBody.appendChild(group);
+    });
+    requestAnimationFrame(()=>{
+      benchBody.querySelectorAll('.bench-bar').forEach(bar=>{ bar.style.width = bar.dataset.w + '%'; });
+    });
+    btnRunBench.disabled = false;
+    btnRunBench.textContent = 'Run again';
+  }, 50);
+}
+btnRunBench.addEventListener('click', runBenchmark);
+
+/* ============ Init ============ */
+resetExplorer();
+renderRace();
+</script>
+</body>
+</html>
